@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
 <style>
-/* BULTIVISION v0.4  one file, no libraries.
+/* BULTIVISION v0.5  one file, no libraries.
    1 ENGINE  2 PLAYS  3 STATE  4 BOARD  5 FIRST PERSON  6 DRAWING IN 3D  7 INPUT  8 LOOPS AND VR */
 :root{color-scheme:dark;--deep:#12301f;--green:#1d4a31;--line:#2f6446;--chalk:#f4f1e4;--soft:#b9cdbd;--cyan:#5fe0ec;--coral:#ff8f78;--sun:#ffd866}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
@@ -92,7 +92,9 @@ const TUNE={
   jog:4.6,          // holding or shuffling in the stack
   accel:7.5,        // speeding up (yd/s2)
   brake:12,         // planting and stopping
-  fakeMax:1.25,     // longest a fake lasts (s)
+  fakeMax:.45,      // longest a fake lasts (s)
+  jab:1.2,          // a fake is one hard step this long, never a run (yd)
+  dumpHalo:4.5,     // the dump and his defender stay at least about this far from you (yd)
   carryOn:.55,      // keep running this long past the end of a cut (s)
   halo:3,           // nobody closer than this to the thrower
   space:6,          // two cutters may not attack spots closer than this
@@ -108,11 +110,12 @@ const TUNE={
   discSpace:.7,             // his chest never gets closer to yours than this: two half-bodies plus one disc (yd)
   foot:-.16,                // your planted left foot, left of your head when you stand square (m)
   /* the real throw: h = how fast the disc is moving in your hand, in metres a second */
+  armMax:70,                // the farthest your arm can throw it (yd)
   swingMin:1.1,             // slower than this when you let go and the disc stays in your hand
   swingGain:1,              // raise it if your throws come up short, lower it if they sail
   swingLook:.14,            // the fastest moment in this many seconds before you let go is the throw
-  lever:.15,                // the disc's centre is this far past your hand, so a wrist snap counts (m)
-  foreRoll:60,              // how far you turn your palm up to hold a forehand flat (degrees)
+  swingAim:.06,             // the direction you are swinging over this many seconds before you let go is the aim
+  lever:.1,                 // the disc's centre is this far past your hand, so a wrist snap counts (m)
   curve:.3,                 // how much a tilted disc bends
   stall:10
 };
@@ -169,7 +172,7 @@ class Rep{
     const q=this.o[i],c=this.play.o[i].cut,D=this.d[i];let to=c.to,fake=c.fake;q.alt=false;
     if(c.alt){const dir=p=>{const a=p[0]-q.x,b=p[1]-q.y,l=hyp(a,b)||1;return[a/l,b/l]},A=dir(c.to),B=dir(c.alt),ex=D.x-q.x,ey=D.y-q.y;
       q.alt=ex*A[0]+ey*A[1]>ex*B[0]+ey*B[1]||hyp(c.to[0]-q.x,c.to[1]-q.y)<6;to=q.alt?c.alt:c.to;const F=q.alt?A:B;fake=[q.x+F[0]*3.6,q.y+F[1]*3.6]}
-    q.gx=to[0];q.gy=to[1];q.hasFake=!!fake;if(fake){q.fx=fake[0];q.fy=fake[1]}
+    q.gx=to[0];q.gy=to[1];q.hasFake=!!fake;if(fake){const a=fake[0]-q.x,b=fake[1]-q.y,l=hyp(a,b)||1;q.jx=a/l;q.jy=b/l}
   }
   offense(){
     const T=this.o[this.T],busy=q=>q.st==='fake'||q.st==='go';
@@ -179,13 +182,13 @@ class Rep{
     wait.sort((a,b)=>this.o[a].want-this.o[b].want||this.o[a].y-this.o[b].y);
     for(const i of wait){const q=this.o[i];this.pick(i);
       if(this.o.some((p,j)=>j!==i&&busy(p)&&hyp(p.gx-q.gx,p.gy-q.gy)<TUNE.space))continue;
-      q.st=q.hasFake?'fake':'go';q.t0=this.t;q.ext=-1;this.say(q.hasFake?'fake':'break',i)}
+      q.st=q.hasFake?'fake':'go';q.t0=this.t;q.ext=-1;q.fx=null;this.say(q.hasFake?'fake':'break',i)}
     this.o.forEach((q,i)=>{
       if(i===this.T){q.vx=q.vy=0;return}
       if(this.disc&&this.disc.to===i){const D=this.disc; // running with the disc: stay in stride. Coming at it: attack it early.
         const away=q.vx*(D.ex-D.sx)+q.vy*(D.ey-D.sy)>2.5*D.len&&hyp(D.ex-q.x,D.ey-q.y)>1.2;
         const p=away?[D.ex,D.ey]:this.meet(q,TUNE.reachO)||[D.ex,D.ey];move(q,p[0],p[1],TUNE.top,true);return}
-      if(q.st==='fake'){this.run(q,q.fx,q.fy,TUNE.top*.92);if(hyp(q.x-q.fx,q.y-q.fy)<.8||this.t-q.t0>TUNE.fakeMax){q.st='go';q.sx=q.x;q.sy=q.y;this.say('break',i)}}
+      if(q.st==='fake'){if(q.fx===null){q.fx=q.x;q.fy=q.y}this.run(q,q.fx+q.jx*3,q.fy+q.jy*3,TUNE.top);if((q.x-q.fx)*q.jx+(q.y-q.fy)*q.jy>TUNE.jab*.6||this.t-q.t0>TUNE.fakeMax){q.st='go';q.sx=q.x;q.sy=q.y;this.say('break',i)}}
       else if(q.st==='go'){
         if(q.sx===undefined||q.ext===undefined){q.sx=q.x;q.sy=q.y}
         const ux=q.gx-q.x,uy=q.gy-q.y,d=hyp(ux,uy);
@@ -198,7 +201,7 @@ class Rep{
     /* personal space between teammates, and the 3-yard halo */
     const N=this.o.length;for(let a=0;a<N;a++)for(let b=a+1;b<N;b++){const p=this.o[a],q=this.o[b];if(a===this.T||b===this.T)continue;
       const dx=q.x-p.x,dy=q.y-p.y,d=hyp(dx,dy);if(d<1.3&&d>.001){const k=(1.3-d)*.06/d;p.x-=dx*k;p.y-=dy*k;q.x+=dx*k;q.y+=dy*k}}
-    if(!this.disc)for(const q of this.o){if(q===T)continue;const dx=q.x-T.x,dy=q.y-T.y,d=hyp(dx,dy);if(d<TUNE.halo&&d>.01){q.x=T.x+dx/d*TUNE.halo;q.y=T.y+dy/d*TUNE.halo}}
+    if(!this.disc)for(const q of this.o){if(q===T)continue;const dx=q.x-T.x,dy=q.y-T.y,d=hyp(dx,dy),h=q.role==='D'?TUNE.dumpHalo:TUNE.halo;if(d<h&&d>.01){const k=Math.min(h-d,.15);q.x+=dx/d*k;q.y+=dy/d*k}}
   }
   run(q,x,y,s,stop){move(q,clamp(x,1,FIELD.w-1),clamp(y,1,FIELD.len-1),s,stop)}
   /* back cutter clears to the middle of the back group; front two swap */
@@ -219,7 +222,7 @@ class Rep{
   /* ---- the disc ---- */
   path(u){const D=this.disc,v=Math.min(u,1),b=D.bend*Math.sin(Math.PI*v),L=D.len||1,nx=-(D.ey-D.sy)/L,ny=(D.ex-D.sx)/L;
     let x=D.sx+(D.ex-D.sx)*v+nx*b,y=D.sy+(D.ey-D.sy)*v+ny*b,eh=D.eh??1.25,h=D.sh+(eh-D.sh)*v+D.peak*4*v*(1-v);
-    if(u>1){const s=(u-1)*D.T;x+=(D.ex-D.sx)/L*6*s;y+=(D.ey-D.sy)/L*6*s;h=Math.max(.03,eh-1.9*s)}return[x,y,h]}
+    if(u>1){const s=(u-1)*D.T,k=Math.PI*D.bend/L,m=hyp(1,k);x+=((D.ex-D.sx)/L-nx*k)/m*6*s;y+=((D.ey-D.sy)/L-ny*k)/m*6*s;h=Math.max(.03,eh-1.9*s)}return[x,y,h]}
   /* first point on the disc's path this player can get to (rechecked every 6 frames) */
   meet(p,reach){if(p.mi===undefined||this.i-p.mi>=6){p.mi=this.i;p.mp=this.meetNow(p,reach)}return p.mp}
   meetNow(p,reach){const D=this.disc,e=this.t-D.t0;if(hyp(D.ex-p.x,D.ey-p.y)>D.len+12)return null;for(let s=Math.max(e,.05);s<=D.T+.3;s+=.08){const q=this.path(s/D.T);if(q[2]>TUNE.jump)continue;
@@ -231,24 +234,26 @@ class Rep{
     const l=hyp(ex-T.x,ey-T.y);if(l>TUNE.maxThrow){ex=T.x+(ex-T.x)/l*TUNE.maxThrow;ey=T.y+(ey-T.y)/l*TUNE.maxThrow}
     return{ex,ey,to}}
   /* your arm motion as a flight. sw = {dx,dy: direction, h: speed, el: upward angle, tilt: right edge down, grip} */
-  flight(sw,rh){const h=Math.min(sw.h*TUNE.swingGain,9),e=clamp(Math.sign(sw.el)*Math.max(0,Math.abs(sw.el)-.14)*.7,-.6,.5),up=Math.max(0,e);
-    let S=(5+2.4*h)*(1-.35*up),L=Math.min(TUNE.maxThrow,S*(.4+.22*h)*(1+.5*up)),eh=1.25;
+  flight(sw,rh){const h=Math.min(sw.h*TUNE.swingGain,13),e=clamp(Math.sign(sw.el)*Math.max(0,Math.abs(sw.el)-.07),-.6,.6),up=Math.max(0,e);
+    let S=(4+2*h)*(1-.35*up),L=Math.min(TUNE.armMax,S*(.35+.16*h)*(1+.3*up)),eh=1.25;
     if(e<0){const g=(rh-.15)/Math.tan(-e);if(g<L){L=Math.max(1.5,g);eh=.15}} // thrown at the grass
-    return{S,L,eh,loft:L*Math.tan(up)/4,bend:L*clamp(Math.sin(sw.tilt)*TUNE.curve+(sw.grip==='fore'?.015:-.015),-.13,.13)}}
+    const k=clamp(Math.sin(sw.tilt)*TUNE.curve,-.18,.18),a=Math.atan(Math.PI*k),c=Math.cos(a),n=Math.sin(a);
+    /* it leaves along your swing and then curves away, so it lands off to that side */
+    return{S,L,eh,loft:L*Math.tan(up)/4,bend:L*k,dx:sw.dx*c+sw.dy*n,dy:sw.dy*c-sw.dx*n}}
   /* who goes for it: whoever can get there and is nearest to where it's headed */
   chaser(){const D=this.disc,near=q=>hyp(D.ex-q.x-q.vx*.5,D.ey-q.y-q.vy*.5);let to=null,b=1e9;
     this.o.forEach((q,i)=>{if(i===this.T)return;const c=near(q)+(this.meetNow(q,TUNE.reachO)?0:100);if(c<b){b=c;to=i}});return to}
   throwIt(th){
-    const T=this.o[this.T],M=this.d[this.T],rh=th.rh??1.1,arm=th.arm??1.1,sw=th.sw,fl=sw&&this.flight(sw,rh),a=sw?{ex:T.x+th.rx+sw.dx*fl.L,ey:T.y+th.ry+sw.dy*fl.L,to:null}:this.aim(th);let best=null;if(th.mx)M.x+=th.mx;if(th.my)M.y+=th.my;
+    const T=this.o[this.T],M=this.d[this.T],rh=th.rh??1.1,arm=th.arm??1.1,sw=th.sw,fl=sw&&this.flight(sw,rh),a=sw?{ex:T.x+th.rx+fl.dx*fl.L,ey:T.y+th.ry+fl.dy*fl.L,to:null}:this.aim(th);let best=null;if(th.mx)M.x+=th.mx;if(th.my)M.y+=th.my;
     const from=th.rx!=null?[[th.rx,th.ry]]:[[TUNE.pivot,.1],[-TUNE.pivot,.1]];
-    for(const[rx,ry]of from){const sx=T.x+rx,sy=T.y+ry,dx=a.ex-sx,dy=a.ey-sy,L=hyp(dx,dy)||1,mx=M.x-sx,my=M.y-sy,s=(mx*dx+my*dy)/L;
-      const lane=s<.2||s>3?9:Math.abs(mx*dy-my*dx)/L,over=Math.abs(rh-arm)>TUNE.armBand; // his hands are at another height
+    for(const[rx,ry]of from){const sx=T.x+rx,sy=T.y+ry,dx=a.ex-sx,dy=a.ey-sy,L=hyp(dx,dy)||1,mx=M.x-sx,my=M.y-sy,ux=sw?sw.dx:dx/L,uy=sw?sw.dy:dy/L,s=mx*ux+my*uy;
+      const lane=s<.2||s>3?9:Math.abs(mx*uy-my*ux),over=Math.abs(rh-arm)>TUNE.armBand; // his hands are at another height
       const c=over?(rh>2.15||lane>=TUNE.markBody?9:0):lane; // how far the lane passes from the marker, if he's in front of it
       if(!best||c>best.c+.001)best={sx,sy,L,c,side:rx>=0?1:-1,dx:dx/L,dy:dy/L}}
     const around=best.dy>0&&best.dx*this.open<-.3,sp=around?TUNE.aroundSpeed:TUNE.discSpeed;
     this.disc={sx:best.sx,sy:best.sy,ex:a.ex,ey:a.ey,to:a.to,len:best.L,T:Math.max(.25,best.L/sp),t0:this.t,
       peak:.12+Math.max(0,best.L-8)*.055+Math.max(0,best.L-20)*.13,sh:rh,bend:best.L*(around?.1:.05)*-best.side,x:best.sx,y:best.sy,h:rh,around,blocked:best.c<TUNE.markSpan};
-    if(sw){const D=this.disc;Object.assign(D,{T:Math.max(.2,fl.L/fl.S),eh:fl.eh,bend:fl.bend,grip:sw.grip,mph:Math.round(fl.S*2.045)});D.peak=fl.eh<1?.03:D.peak+fl.loft;D.to=this.chaser()}
+    if(sw){const D=this.disc;Object.assign(D,{T:Math.max(.2,fl.L/fl.S),eh:fl.eh,bend:fl.bend,grip:sw.grip,mph:Math.round(fl.S*2.045)});D.peak=fl.eh<1?.03:.1+Math.max(0,fl.L-10)*.03+Math.max(0,fl.L-25)*.05+fl.loft;D.to=this.chaser()}
     this.thrown=this.t;this.say('throw',this.disc.to);
   }
   end(kind,i){let gap=9;if(this.disc)this.d.forEach((q,j)=>{if(j!==this.T)gap=Math.min(gap,hyp(q.x-this.disc.x,q.y-this.disc.y))});
@@ -307,16 +312,16 @@ const W=(k,v)=>k==='stall'?{k,s:v}:{k,n:v};
 const PRESETS=[
  {id:'vert',name:'Vertical stack',force:'flick',stance:'mixed',cushion:2.2,react:260,o:[
   {n:1,role:'T',x:20,y:40},
-  {n:2,role:'D',x:24,y:36,cut:{fake:[25,39.5],to:[12.5,37],alt:null,when:W('stall',5)}},
-  {n:3,role:'S',x:20,y:50,cut:{fake:[23.5,51.5],to:[10,48],alt:null,when:W('break',7)}},
+  {n:2,role:'D',x:22,y:35,cut:{fake:[23.2,35],to:[13,35],alt:null,when:W('stall',5)}},
+  {n:3,role:'S',x:20,y:50,cut:{fake:[21.1,50.4],to:[10,48],alt:null,when:W('break',7)}},
   {n:4,role:'S',x:20,y:53,cut:{fake:null,to:[29,50],alt:[28,72],when:W('clear',5)}},
   {n:5,role:'S',x:20,y:56,cut:{fake:null,to:[29,50],alt:[28,73],when:W('clear',6)}},
   {n:6,role:'S',x:20,y:59,cut:{fake:null,to:[30,50],alt:[28,74],when:W('clear',7)}},
   {n:7,role:'S',x:20,y:62,cut:{fake:null,to:[30,51],alt:[28,76],when:{k:'start'}}}]},
  {id:'ho',name:'Horizontal stack',force:'flick',stance:'mixed',cushion:2.2,react:260,o:[
   {n:1,role:'T',x:20,y:40},
-  {n:2,role:'D',x:29,y:38,cut:{fake:[29,42],to:[25,34.5],alt:null,when:W('stall',6)}},
-  {n:3,role:'D',x:10,y:38,cut:{fake:[8,41],to:[13,35],alt:null,when:W('stall',5)}},
+  {n:2,role:'D',x:29,y:35,cut:{fake:[30.2,35],to:[24,34.5],alt:null,when:W('stall',6)}},
+  {n:3,role:'D',x:10,y:35,cut:{fake:[8.8,35],to:[14,34.5],alt:null,when:W('stall',5)}},
   {n:4,role:'C',x:6,y:55,cut:{fake:null,to:[11,46],alt:[8,74],when:W('clear',6)}},
   {n:5,role:'C',x:15,y:55,cut:{fake:null,to:[14,46],alt:[16,76],when:W('clear',7)}},
   {n:6,role:'C',x:25,y:55,cut:{fake:null,to:[29,46],alt:[26,78],when:{k:'start'}}},
@@ -334,7 +339,9 @@ function validPlay(p){const pt=a=>Array.isArray(a)&&a.length===2&&a.every(num);
     if(q.cut){const c=q.cut;if(!pt(c.to)||(c.fake&&!pt(c.fake))||(c.alt&&!pt(c.alt))||!c.when||!['start','break','clear','stall'].includes(c.when.k))return null}}
   return{id:String(p.id||'my-'+Date.now()).slice(0,40),name:String(p.name||'My play').slice(0,40),force:p.force==='backhand'?'backhand':'flick',
     stance:['under','deep','mixed'].includes(p.stance)?p.stance:'mixed',cushion:clamp(+p.cushion||2.2,.5,6),react:clamp(+p.react||260,80,800),o:p.o}}
-try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&Array.isArray(s.lib)){const l=s.lib.map(validPlay).filter(Boolean);if(l.length){lib=l;cur=clamp(s.cur|0,0,l.length-1)}}if(s&&s.after==='one')after='one'}catch{}
+/* saved copies of the built-in plays from before v0.5: move the dump back, unless you had moved him yourself */
+const newDump=p=>{const was={vert:{2:[24,36]},ho:{2:[29,38],3:[10,38]}}[p.id],now=PRESETS.find(q=>q.id===p.id);if(was)p.o.forEach((q,i)=>{const w=was[q.n],m=now.o.find(z=>z.n===q.n);if(w&&m&&q.role==='D'&&q.x===w[0]&&q.y===w[1])p.o[i]={...q,...copyOf(m)}})};
+try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&Array.isArray(s.lib)){const l=s.lib.map(validPlay).filter(Boolean);if(l.length){lib=l;cur=clamp(s.cur|0,0,l.length-1)}}lib.forEach(newDump);if(s&&s.after==='one')after='one'}catch{}
 const P=()=>lib[cur], thr=()=>P().o.find(q=>q.role==='T');
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({lib,cur,after}))}catch{}};
 const keep=()=>{undo.push(JSON.stringify([cur,P()]));if(undo.length>60)undo.shift()};
@@ -457,7 +464,7 @@ function hud(){const w=F.seat!=null,N=F.play.o.length,rep=F.mode==='report',play
   $('pause').hidden=rep;$('dump').hidden=!play;$('dump').textContent=F.dumpLook?'Upfield':'Dump';$('pl').hidden=$('pr').hidden=!play;$('pl').setAttribute('aria-pressed',F.want<0);$('pr').setAttribute('aria-pressed',F.want>0);
   $('hint').textContent=rep?'':w?`Through the eyes of ${F.seat>=N?'the defender on ':''}#${F.play.o[F.seat%N].n}`:F.mode==='ready'?'Pivot, then tap a receiver or open space. Drag to look.':F.mode==='replay'?'Half speed':F.toast;
 }
-function throwAt(th){if(F.mode!=='live'||F.paused||F.seat!=null||F.run)return;if(th.rx==null){th.rx=F.piv*TUNE.lunge||.35;th.ry=.1+Math.abs(F.piv)*.25}
+function throwAt(th){if(F.mode!=='live'||F.paused||F.seat!=null||F.run)return;if(F.prac)return pracThrow(th);if(th.rx==null){th.rx=F.piv*TUNE.lunge||.35;th.ry=.1+Math.abs(F.piv)*.25}
   F.run=runThrow(F.play,F.seed,F.t,{...th,mx:F.mp[0],my:F.mp[1],arm:F.mp[2]},F.init);if(!F.run.disc){F.run=null;return}F.stages[F.si].run=F.run;F.mode='flight';F.toast='';snd('throw');hud()}
 /* The marker shadows your body and the disc a beat late, hands at the disc's height, so you can
    move him and throw where he isn't. He always gives way: he keeps a disc's width off and never pins you.
@@ -512,10 +519,50 @@ function stepFP(dt){
   if(F.blink<9)F.blink+=dt;
   if(F.mode==='hand'){if(F.blink>=.4){const n=carryOn(F.tpl,F.play,F.run);stage(n.play,n.init);F.mode='live';hud()}return}
   if(F.seat==null&&F.mode!=='replay'&&!xr){F.piv+=clamp(F.want-F.piv,-dt*4.5,dt*4.5)}
+  if(F.prac){if(F.run&&(F.t+=dt)>=F.run.t){F.t=F.run.t;if((F.prac.wait-=dt)<=0){F.run=null;F.t=0;F.mode='live'}}return}
   if(F.mode==='live'&&F.seat==null){const p=F.piv;if(xr)marker(dt,F.body||[0,0],F.hand||[.3,.3],F.handH||1.1);else marker(dt,[p*.68,0],[p*TUNE.lunge,.1+Math.abs(p)*.25],1.1)}
   F.t+=dt*F.slow;const end=(F.run||F.sc.rep).t,c=Math.min(10,Math.floor(stallAt()));
   if(F.mode==='live'&&c!==lastCount){lastCount=c;if(F.seat==null)snd('tick')}
   if(F.t>=end){F.t=end;finishRep()}}
+
+/* ---- practice field (headset only): no defenders, the numbers for every throw, and calibration ---- */
+class Practice extends Rep{offense(){}defense(){}guard(i,D,x){return[x,-60]}}
+const REACH=[5,20,65],EACH=3,ARM='bultivision-arm';let armFit=null; // armFit = your swing speed (m/s) for a 5, 20 and 65 yard throw
+const okFit=a=>Array.isArray(a)&&a.length===3&&a.every(num)&&a[0]>.2&&a[1]>a[0]*1.1&&a[2]>a[1]*1.1;
+try{const a=JSON.parse(localStorage.getItem(ARM)||'null');if(okFit(a))armFit=a}catch{}
+const keepFit=a=>{armFit=a;try{a?localStorage.setItem(ARM,JSON.stringify(a)):localStorage.removeItem(ARM)}catch{}};
+/* the game's own swing speed for a flat throw of so many yards */
+const speedFor=REACH.map(y=>{let a=0,b=13;for(let k=0;k<30;k++){const m=(a+b)/2;Rep.prototype.flight({h:m,el:0,tilt:0,dx:0,dy:1},1.1).L<y?a=m:b=m}return a/TUNE.swingGain});
+/* your swing speed turned into the game's, through your three calibrated throws */
+function fitArm(v){if(!armFit)return v;const x=[0,...armFit],y=[0,...speedFor];let k=1;while(k<3&&v>x[k])k++;return y[k-1]+(v-x[k-1])/(x[k]-x[k-1])*(y[k]-y[k-1])}
+const pracPlay={id:'practice',name:'Practice',force:'flick',stance:'under',cushion:2,react:260,o:[{n:1,role:'T',x:20,y:20}]};
+function practice(){F.prac={n:0,log:[],cal:null,msg:''};F.intro=false;F.play=pracPlay;F.init=undefined;F.seed=1;const rep=new Practice(pracPlay,1);rep.t=1e9;F.sc={rep,snaps:[],open:[[]],k:0,done:true};
+  F.stages=[];F.si=0;F.run=null;F.t=0;F.mode='live';F.paused=false;F.slow=1;F.blink=9;F.toast='';F.verdict=null;F.mk=[];F.mp=[0,0,1.1];if(F.head)F.base=F.head.slice();F.panelAt=null;panelDirty=true}
+function pracThrow(th){const P=F.prac,c=P.cal,w=th.sw,r=new Practice(pracPlay,1);
+  if(c){c.v[c.k].push(w.arm);w.h=speedFor[c.k];w.el=0}
+  r.throwIt(th);r.finish();F.run=r;F.t=0;F.mode='flight';P.wait=.5;const D=r.disc,N=r.o.length*8;let top=0;for(const f of r.frames)if(f[N+3]>.5)top=Math.max(top,f[N+2]);
+  P.log.unshift({n:++P.n,grip:w.grip,arm:w.arm*2.237,mph:D.mph,yd:D.len,ft:top*3,up:w.up*57.3,tilt:w.tilt*57.3,bend:D.len*Math.sin(Math.atan(Math.PI*D.bend/D.len)),cal:c?REACH[c.k]:0,x:D.ex-20,y:D.ey-20});P.log.length=Math.min(P.log.length,6);P.msg='';
+  if(c&&c.v[c.k].length>=EACH&&++c.k>=3){const m=c.v.map(a=>a.slice().sort((p,q)=>p-q)[EACH>>1]);P.cal=null;
+    if(okFit(m)){keepFit(m);P.msg='Calibrated to your arm. Throw a few to check it.'}else P.msg='Those three swings were too alike. A or X to try again.'}
+  snd('throw');panelDirty=true}
+function pracButton(k,h){const P=F.prac,c=P.cal;
+  if(k==='a'){if(!c){P.cal={k:0,v:[[],[],[]]};P.msg=''}else{if(c.k&&!c.v[c.k].length)c.k--;c.v[c.k].pop()}} // a second press takes back the last throw
+  else if(k==='b'){if(c)P.cal=null;else{F.prac=null;F.intro=true;newRep();F.panelAt=null}}
+  else if(k==='grip'&&!c&&armFit){keepFit(null);P.msg='Calibration cleared. Standard arm.'}
+  else if(k==='trigger'&&h.id==='left')F.base=F.head.slice();
+  panelDirty=true}
+function pracField(){const P=F.prac,c=P.cal;
+  const sign=(n,x,z,s,k)=>{const t=String(n);for(let i=0;i<t.length;i++)face([x+(i-(t.length-1)/2)*s*1.7,s*1.3,z],[1,0,0],[0,1,0],s,s*1.28,[+t[i]*100/1024,0,(+t[i]*100+100)/1024,1],k,0)};
+  for(let y=10;y<=70;y+=10){const z=-y*YD,s=.2+y*.012;for(const x of[-5,5])rodAt([x*YD,0,z],[x*YD,.32,z],.10,[.98,.48,.12]);sign(y,6.6*YD+s*2,z,s,[1,1,.95,.8])}
+  for(const y of c?[REACH[c.k]]:REACH){const w=.6+y*.035;flatDisc(0,-y*YD,w,c?[1,.85,.35,.95]:[.95,.95,.88,.5],2,.02);if(c)sign(y,0,-y*YD,.25+y*.02,[1,.85,.35,1])}
+  P.log.forEach((q,i)=>{if(i||!F.run)flatDisc(q.x*YD,-q.y*YD,.16+q.yd*.006,[.37,.95,1,i?.35:.95],1,.025)})}
+function pracPanel(g,ft){const P=F.prac,c=P.cal,q=P.log[0],side=(v,u)=>Math.abs(v)<(u?.1:1)?'0':`${Math.abs(v).toFixed(u?1:0)}${u?'':'\u00b0'} ${v>0?'right':'left'}`;
+  g.fillText(c?`Throw it ${REACH[c.k]} yards`:'Practice throws',44,84);ft(34);g.fillStyle='#ffd866';
+  g.fillText(c?`${['Soft and short.','A normal, comfortable throw.','Your hardest throw.'][c.k]}  Throw ${c.v[c.k].length+1} of ${EACH}.`:P.msg||(armFit?'Calibrated to your arm.':'Standard arm. Calibrate to fit it to yours.'),44,134);
+  const X=[44,92,256,384,474,574,710,980],H=['#','Grip','Arm mph','Yards','High ft','Release','Disc tilt','Curve yd'];ft(28);g.fillStyle='#b9cdbd';H.forEach((t,i)=>{g.textAlign=i===7?'right':'left';g.fillText(t,X[i],200)});
+  P.log.forEach((q,m)=>{ft(m?30:34,m?600:700);g.fillStyle=m?'#cfe0d3':'#f4f1e4';[q.n,q.grip==='fore'?'Forehand':'Backhand',q.arm.toFixed(0),q.yd.toFixed(0),q.ft.toFixed(0),Math.abs(q.up)<1?'level':`${Math.abs(q.up).toFixed(0)}\u00b0 ${q.up>0?'up':'down'}`,side(q.tilt),side(q.bend,1)].forEach((t,i)=>{g.textAlign=i===7?'right':'left';g.fillText(t,X[i],252+m*52)})});
+  g.textAlign='left';if(!q){ft(34);g.fillStyle='#cfe0d3';g.fillText('Swing and let go. Your numbers show up here.',44,260)}
+  ft(32);g.fillStyle='#ffd866';g.fillText(c?'A or X: take back the last throw     B or Y: stop':`A or X: calibrate     B or Y: menu${armFit?'     Left grip: clear calibration':''}`,44,660)}
 
 /* ---- sound ---- */
 let au=null;function ac(){try{au=au||new(window.AudioContext||window.webkitAudioContext)();au.resume()}catch{}}
@@ -620,11 +667,12 @@ function world(dt){
     if(i!==F.seat&&!(i===ti&&F.seat==null))person(i,x,z,vx,vz,[disc[0],disc[2]],OFF,O[i].n,{...o,reach:near(x,z)});
     const on=(F.rings||F.mode==='replay')&&F.sc.open[i][Math.floor(F.t/.2)]&&!(F.run&&F.mode==='report');if(on&&i!==F.seat)flatDisc(x,z,.75,[.37,.95,1,.95],2,.02);
     if(F.hover&&F.hover.i===i&&F.mode==='live')flatDisc(x,z,.95,[1,.85,.35,.95],2,.024);
-    const j=(N+i)*4,mk=i===ti&&F.seat==null&&F.mk[Math.min(F.mk.length-1,Math.round(F.t/TUNE.dt))]||null,dx=wx(j)+(mk?mk[0]*YD:0),dz=wz(j)-(mk?mk[1]*YD:0);if(N+i===F.seat||(i===ti&&(F.mode==='report'||F.intro)&&F.seat==null))continue;
+    const j=(N+i)*4,mk=i===ti&&F.seat==null&&F.mk[Math.min(F.mk.length-1,Math.round(F.t/TUNE.dt))]||null,dx=wx(j)+(mk?mk[0]*YD:0),dz=wz(j)-(mk?mk[1]*YD:0);if(F.prac||N+i===F.seat||(i===ti&&(F.mode==='report'||F.intro)&&F.seat==null))continue;
     person(20+i,dx,dz,L(j+2),-L(j+3),i===ti?(xr&&F.body?[F.body[0]*YD,-F.body[1]*YD]:[F.piv*.62,0]):hyp(L(j+2),L(j+3))>1?[x,z]:[(x+disc[0])/2,(z+disc[2])/2],DEF,O[i].n,{...o,mark:i===ti&&hyp(dx,dz)<2.4,arm:mk?mk[2]*YD:1,reach:i!==ti?near(dx,dz):null})}
   if(F.hover&&F.hover.x!=null&&F.mode==='live')flatDisc((F.hover.x-T.x)*YD,-(F.hover.y-T.y)*YD,.6,[1,.85,.35,.8],2,.024);
   if(air||F.seat!=null){const s=.165,tl=air?.18:0;put(G.ball,[s,tl*s,0],[-.022*tl,.022,0],[0,0,s],disc,[.90,1,1]);put(G.ball,[s*.8,tl*s*.8,0],[0,.024,0],[0,0,s*.8],[disc[0],disc[1]+.004,disc[2]],[.25,.78,.86]);flatDisc(disc[0],disc[2],.22,[.03,.08,.04,.4],1,.014)}
   if(F.seat==null&&!F.run){const far=xr&&F.off>1.35,fx=xr?TUNE.foot:0;flatDisc(fx,0,.13,far?[1,.45,.35,.9]:[.95,.95,.88,.7],1,.015);flatDisc(fx,0,1.55,far?[1,.45,.35,.9]:[.95,.95,.88,.28],2,.013)}
+  if(F.prac)pracField();
   /* corner cones */
   for(const[x,y]of[[0,20],[40,20],[0,90],[40,90],[0,0],[40,0],[0,110],[40,110]]){const X=(x-T.x)*YD,Z=-(y-T.y)*YD;rodAt([X,0,Z],[X,.32,Z],.10,[.98,.48,.12])}
 }
@@ -684,9 +732,10 @@ const pc=document.createElement('canvas');pc.width=1024;pc.height=720;
 function wrap(g,s,x,y,w,lh){let l='';for(const k of s.split(' ')){if(g.measureText(l+k).width>w){g.fillText(l,x,y);y+=lh;l=''}l+=k+' '}g.fillText(l,x,y);return y+lh}
 function drawPanel(){const g=pc.getContext('2d');g.clearRect(0,0,1024,720);g.fillStyle='#12301f';g.beginPath();g.roundRect(4,4,1016,712,36);g.fill();g.strokeStyle='#4c8263';g.lineWidth=4;g.stroke();g.textAlign='left';g.textBaseline='alphabetic';
   const ft=(s,w)=>g.font=`${w||600} ${s}px "Barlow Semi Condensed","Arial Narrow",sans-serif`;g.fillStyle='#f4f1e4';ft(60,700);
-  if(F.mode==='report'){g.fillText(F.verdict.h,44,84);ft(34);g.fillStyle='#cfe0d3';wrap(g,F.verdict.p,44,134,936,40);chart(g,44,232,936,310,30);g.textAlign='left';g.textBaseline='alphabetic';ft(32);g.fillStyle='#ffd866';g.fillText(`Trigger: go again     A or X: slow replay     ${score()}`,44,606);
+  if(F.prac)pracPanel(g,ft);
+  else if(F.mode==='report'){g.fillText(F.verdict.h,44,84);ft(34);g.fillStyle='#cfe0d3';wrap(g,F.verdict.p,44,134,936,40);chart(g,44,232,936,310,30);g.textAlign='left';g.textBaseline='alphabetic';ft(32);g.fillStyle='#ffd866';g.fillText(`Trigger: go again     A or X: slow replay     ${score()}`,44,606);
     g.fillStyle='#cfe0d3';ft(30);g.fillText(`B or Y: menu${F.stages.length>1?`     Stick: throw ${F.si+1} of ${F.stages.length}`:''}`,44,660)}
-  else{g.fillText(F.play.name,44,90);ft(38);ft(35);g.fillStyle='#cfe0d3';let y=140;for(const s of['Plant your left foot where you want to pivot.','Forehand: hold the right trigger, swing, let go.','Backhand: hold the right grip button, swing, let go.','Swing harder to throw farther. Tilt the disc to curve it.','Let go without swinging and you keep the disc.','Left trigger: reset pivot     Left grip: show who is open','A or X: pause     B or Y: defenders '+P().stance,'Stick: change play'])y=wrap(g,s,44,y,936,42)+8;ft(44,700);g.fillStyle='#ffd866';g.fillText('Pull the trigger when your foot is set',44,672)}
+  else{g.fillText(F.play.name,44,90);ft(38);ft(35);g.fillStyle='#cfe0d3';let y=140;for(const s of['Plant your left foot where you want to pivot.','Forehand: hold the right trigger, swing, let go.','Backhand: hold the right grip button, swing, let go.','Handle level = flat disc. Tilt the handle to curve it.','Let go without swinging and you keep the disc.','Left trigger: reset pivot     Left grip: show who is open','A or X: practice throws and calibrate','B or Y: defenders '+P().stance+'     Stick: change play'])y=wrap(g,s,44,y,936,42)+8;ft(44,700);g.fillStyle='#ffd866';g.fillText('Pull the trigger when your foot is set',44,672)}
   gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,G.panel);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,pc);gl.generateMipmap(gl.TEXTURE_2D);gl.activeTexture(gl.TEXTURE0);panelDirty=false}
 /* ---- the real throw ----
    Right trigger held = forehand grip, right grip button held = backhand grip (it wins if both are down).
@@ -694,32 +743,38 @@ function drawPanel(){const g=pc.getContext('2d');g.clearRect(0,0,1024,720);g.fil
 let arm={trigger:false,grip:false},trail=[];
 const gripNow=()=>arm.grip?'back':arm.trigger?'fore':null;
 const isDown=(b,was)=>!!b&&(b.value>0?b.value>(was?.35:.55):!!b.pressed);
-/* the disc in your hand: r = pointing pose, g = palm pose. Backhand: flat in a handshake. Forehand: flat with the palm turned up. */
-function discPose(r,g,grip){const a=grip==='fore'?TUNE.foreRoll*Math.PI/180:0,c=Math.cos(a),n=Math.sin(a),X=[r[0],r[1],r[2]],Y=[r[4],r[5],r[6]],Z=[r[8],r[9],r[10]],
-  x=X.map((v,i)=>c*v+n*Y[i]),y=Y.map((v,i)=>c*v-n*X[i]),o=[0,1,2].map(i=>g[12+i]-Z[i]*.11-(grip==='back'?X[i]*.04:0));
-  return new Float32Array([...x,0,...y,0,...Z,0,...o,1])}
-/* the fastest moment just before you let go, averaged with its neighbours */
+/* the disc in your hand, g = palm pose (z runs along the handle, x out of the back of the hand, y back up the arm).
+   The handle lies along the rim: handle level = disc flat, tip the handle and the disc tips with it. */
+function discPose(g){const X=[g[0],g[1],g[2]],Y=[g[4],g[5],g[6]],Z=[g[8],g[9],g[10]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],unit=a=>{const l=hyp(...a)||1;return a.map(v=>v/l)};
+  let n=[-Z[0]*Z[1],1-Z[1]*Z[1],-Z[2]*Z[1]];const w=Math.max(0,.25-hyp(...n));n=unit(n.map((v,i)=>v+w*X[i])); // w: a handle held straight up has no level side, so use the palm
+  let c=[0,1,2].map(i=>-Y[i]-.5*X[i]);const k=dot(c,n);c=unit(c.map((v,i)=>v-k*n[i]));
+  const x=[n[1]*Z[2]-n[2]*Z[1],n[2]*Z[0]-n[0]*Z[2],n[0]*Z[1]-n[1]*Z[0]];
+  return new Float32Array([...x,0,...n,0,...Z,0,...[0,1,2].map(i=>g[12+i]+c[i]*.11),1])}
+/* how hard: the fastest moment just before you let go, averaged with its neighbours.
+   which way: where the disc was heading as you let go. */
 function swing(t){const w=trail.filter(q=>t-q.t<=TUNE.swingLook*1000),v=[];
   for(let i=2;i<w.length;i++){const a=w[i-2],b=w[i],k=(b.t-a.t)/1000;if(k<.004)continue;const q=b.p.map((x,j)=>(x-a.p[j])/k),s=hyp(...q);if(s<25)v.push({q,s,at:w[i-1]})}
   if(!v.length)return null;const top=v.reduce((a,b)=>b.s>a.s?b:a),sum=[0,0,0];let n=0;
   for(const q of v)if(Math.abs(q.at.t-top.at.t)<=26){n++;q.q.forEach((x,j)=>sum[j]+=x)}
-  return{v:sum.map(x=>x/n),at:top.at}}
+  const s=hyp(...sum)/n,l=v.filter(q=>t-q.at.t<=TUNE.swingAim*1000);let d=[0,1,2].map(j=>l.reduce((a,q)=>a+q.q[j],0)/(l.length||1));if(hyp(...d)<s*.4)d=sum; // you had already stopped: use the swing itself
+  const m=hyp(...d)||1;return{v:d.map(x=>x/m*s),at:w[w.length-1]}}
 function letGo(h,grip,t){if(F.mode!=='live'||F.paused||F.run)return false;const w=swing(t);if(!w)return false;
-  const[x,y,z]=w.v,f=hyp(x,z),s=hyp(x,y,z);if(s<TUNE.swingMin||f<.3)return false;
-  const p=w.at.p,n=w.at[grip],tilt=Math.asin(clamp((n[0]*-z+n[2]*x)/f,-1,1));
-  throwAt({rx:clamp((p[0]-F.base[0])/YD,-2.4,2.4),ry:clamp(-(p[2]-F.base[1])/YD,-2.4,2.4),rh:clamp((p[1]+(F.lift||0))/YD,.12,2.8),sw:{dx:x/f,dy:-z/f,h:s,el:Math.atan2(y,f),tilt,grip}});
+  const[x,y,z]=w.v,f=hyp(x,z),s=hyp(x,y,z);if(s<(F.prac?.cal?.7:armFit?Math.min(TUNE.swingMin,armFit[0]*.6):TUNE.swingMin)||f<.3)return false;
+  const p=w.at.p,n=w.at.up,tilt=Math.asin(clamp((n[0]*-z+n[2]*x)/f,-1,1)),nose=Math.asin(clamp(-(n[0]*x+n[2]*z)/f,-1,1));
+  throwAt({rx:clamp((p[0]-F.base[0])/YD,-2.4,2.4),ry:clamp(-(p[2]-F.base[1])/YD,-2.4,2.4),rh:clamp((p[1]+(F.lift||0))/YD,.12,2.8),sw:{dx:x/f,dy:-z/f,h:fitArm(s),arm:s,up:Math.atan2(y,f),el:.6*Math.atan2(y,f)+.4*nose,tilt,grip}});
   if(!F.run)return false;h.buzz(clamp(s/7,.3,1),70);return true}
 function vrButton(k,h){
+  if(F.prac)return pracButton(k,h);
   if(k==='trigger'){if(F.mode==='report'||F.intro){F.intro=false;newRep()}else if(h.id==='left')F.base=F.head.slice()}
   else if(k==='grip'){if(h.id==='left')F.rings=!F.rings}
-  else if(k==='a'){if(F.mode==='report'&&!F.intro)replay();else pauseF()}
+  else if(k==='a'){if(F.intro)return practice();if(F.mode==='report')replay();else pauseF()}
   else if(k==='b'){if(!F.intro)F.intro=true;else{const s=['under','deep','mixed'];P().stance=s[(s.indexOf(P().stance)+1)%3];save()}F.tpl=copyOf(P())}
   else if(k==='left'||k==='right'){const d=k==='right'?1:-1;if(F.intro){cur=(cur+d+lib.length)%lib.length;save();F.tpl=copyOf(P())}else if(F.mode==='report')review(F.si+d)}
   if(F.intro){newRep();F.panelAt=null}panelDirty=true}
 function xrFrame(t,f){if(!xr)return;xr.requestAnimationFrame(xrFrame);const dt=clamp((t-last)/1000,.001,.05);last=t;
   const pose=f.getViewerPose(space);if(!pose)return;const lift=F.lift||0,hm=new Float32Array(pose.transform.matrix);F.head=[hm[12],hm[14]];if(!F.base)F.base=F.head.slice();hm[12]-=F.base[0];hm[14]-=F.base[1];F.off=hyp(hm[12]-TUNE.foot,hm[14]);F.body=[hm[12]/YD,-hm[14]/YD];hands=[];
-  for(const s of xr.inputSources){if(s.targetRayMode!=='tracked-pointer')continue;const q=f.getPose(s.targetRaySpace,space),gp=s.gripSpace&&f.getPose(s.gripSpace,space);if(!q)continue;const m=q.transform.matrix,o=[m[12]-F.base[0],m[13]+lift,m[14]-F.base[1]],d=[-m[8],-m[9],-m[10]],h={id:s.handedness,o,d,r:m,buzz:(v,ms)=>s.gamepad?.hapticActuators?.[0]?.pulse?.(v,ms)?.catch?.(()=>{}),g:(()=>{const g=new Float32Array(gp?gp.transform.matrix:m);g[12]-=F.base[0];g[13]+=lift;g[14]-=F.base[1];return g})()};hands.push(h);
-    if(h.id==='right'){const c=gp?gp.transform.matrix:m,up=k=>{const q=discPose(m,m,k);return[q[4],q[5],q[6]]};trail.push({t,p:[0,1,2].map(i=>c[12+i]-m[8+i]*TUNE.lever),fore:up('fore'),back:up('back')});while(t-trail[0].t>400)trail.shift()}
+  for(const s of xr.inputSources){if(s.targetRayMode!=='tracked-pointer')continue;const q=f.getPose(s.targetRaySpace,space),gp=s.gripSpace&&f.getPose(s.gripSpace,space);if(!q)continue;const m=q.transform.matrix,o=[m[12]-F.base[0],m[13]+lift,m[14]-F.base[1]],d=[-m[8],-m[9],-m[10]],h={id:s.handedness,o,d,buzz:(v,ms)=>s.gamepad?.hapticActuators?.[0]?.pulse?.(v,ms)?.catch?.(()=>{}),g:(()=>{const g=new Float32Array(gp?gp.transform.matrix:m);g[12]-=F.base[0];g[13]+=lift;g[14]-=F.base[1];return g})()};hands.push(h);
+    if(h.id==='right'){const c=gp?gp.transform.matrix:m,q=discPose(c);trail.push({t,p:[0,1,2].map(i=>c[12+i]-c[4+i]*TUNE.lever),up:[q[4],q[5],q[6]]});while(t-trail[0].t>400)trail.shift()}
     const b=s.gamepad?.buttons||[],ax=s.gamepad?.axes||[],x=ax[2]??ax[0]??0,was=k=>held[s.handedness+k],now={trigger:isDown(b[0],was('trigger')),grip:isDown(b[1],was('grip')),a:b[4]?.pressed,b:b[5]?.pressed,left:x<-.7,right:x>.7};
     for(const k in now){const id=s.handedness+k,mine=h.id==='right'&&(k==='trigger'||k==='grip'),playing=!F.intro&&F.mode!=='report'&&F.mode!=='replay';
       if(now[k]&&!held[id]){h.buzz(.4,30);if(mine&&playing)arm[k]=true;else vrButton(k,h)}
@@ -728,9 +783,9 @@ function xrFrame(t,f){if(!xr)return;xr.requestAnimationFrame(xrFrame);const dt=c
   const main=hands.find(h=>h.id==='right')||hands[0];if(main){F.hand=[clamp(main.g[12]/YD,-2.2,2.2),clamp(-main.g[14]/YD,-2.2,2.2)];F.handH=clamp(main.g[13]/YD,.15,2.7)}
   if(F.intro||F.mode==='report'||F.mode==='replay')arm={trigger:false,grip:false};if(!F.intro)stepFP(dt);F.hover=null;
   world(dt);
-  const show=F.intro||F.mode==='report';if(show){if(!F.panelAt){const y=Math.atan2(-hm[8],hm[10]*1);F.panelAt=[hm[12]+Math.sin(y)*0+-hm[8]/hyp(hm[8],hm[10])*1.15,Math.max(1.1,hm[13]+lift-.12),hm[14]-hm[10]/hyp(hm[8],hm[10])*1.15,hm[8]/hyp(hm[8],hm[10]),hm[10]/hyp(hm[8],hm[10])];panelDirty=true}
-    if(panelDirty)drawPanel();const p=F.panelAt;face([p[0],p[1],p[2]],[p[4],0,-p[3]],[0,1,0],.62,.436,[0,0,1,1],[1,1,1,1],3)}else F.panelAt=null;
-  for(const h of hands){const m=h.g,p=[m[12],m[13],m[14]];ballAt(p,.035,[.8,.6,.46]);if(h===main&&!F.run)heldDisc(discPose(h.r,m,gripNow()))}
+  const show=F.intro||F.prac||F.mode==='report';if(show){if(F.prac)F.panelAt=[-1.42,1.3,-1.81,.615,.788];else if(!F.panelAt){const y=Math.atan2(-hm[8],hm[10]*1);F.panelAt=[hm[12]+Math.sin(y)*0+-hm[8]/hyp(hm[8],hm[10])*1.15,Math.max(1.1,hm[13]+lift-.12),hm[14]-hm[10]/hyp(hm[8],hm[10])*1.15,hm[8]/hyp(hm[8],hm[10]),hm[10]/hyp(hm[8],hm[10])];panelDirty=true}
+    if(panelDirty)drawPanel();const p=F.panelAt;face([p[0],p[1],p[2]],[p[4],0,-p[3]],[0,1,0],F.prac?.85:.62,F.prac?.598:.436,[0,0,1,1],[1,1,1,1],3)}else F.panelAt=null;
+  for(const h of hands){const m=h.g,p=[m[12],m[13],m[14]];ballAt(p,.035,[.8,.6,.46]);if(h===main&&!F.run)heldDisc(discPose(m))}
   /* stall count floats over the marker's head */
   if(F.mode==='live'&&!F.intro&&stallAt()>0){const s=String(Math.min(10,Math.ceil(stallAt()))),o=openSide(F.play),c=[(-o*TUNE.markX+F.mp[0])*YD,2.12,-(TUNE.markY+F.mp[1])*YD];for(let i=0;i<s.length;i++)face([c[0]+(i-(s.length-1)/2)*.17,c[1],c[2]],[1,0,0],[0,1,0],.09,.115,[+s[i]*100/1024,0,(+s[i]*100+100)/1024,1],[1,1,.95],0)}
   flush();const ly=xr.renderState.baseLayer;gl.bindFramebuffer(gl.FRAMEBUFFER,ly.framebuffer);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
@@ -738,7 +793,7 @@ function xrFrame(t,f){if(!xr)return;xr.requestAnimationFrame(xrFrame);const dt=c
 $('vr').onclick=async()=>{let s;try{ac();s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor']});await gl.makeXRCompatible();const L=new XRWebGLLayer(s,gl,{antialias:true,alpha:false});if('fixedFoveation'in L)L.fixedFoveation=.3;s.updateRenderState({baseLayer:L,depthNear:.05,depthFar:300});
     F.lift=0;try{space=await s.requestReferenceSpace('local-floor')}catch{space=await s.requestReferenceSpace('local');F.lift=1.65}
     enter(null);F.intro=true;F.base=F.head=null;xr=s;held={};arm={trigger:false,grip:false};trail=[];panelDirty=true;last=performance.now();
-    s.addEventListener('end',()=>{xr=null;F.head=F.base=null;F.hover=null;F.intro=false;hands=[];leave();last=performance.now();requestAnimationFrame(loop)});s.requestAnimationFrame(xrFrame)}
+    s.addEventListener('end',()=>{xr=null;F.head=F.base=null;F.hover=null;F.intro=false;hands=[];F.prac=null;leave();last=performance.now();requestAnimationFrame(loop)});s.requestAnimationFrame(xrFrame)}
   catch(e){s?.end?.().catch?.(()=>{});say('The headset didn\u2019t start VR: '+(e.message||e))}};
 try{navigator.xr?.isSessionSupported('immersive-vr').then(ok=>{$('vr').hidden=!ok},()=>{})}catch{}
 if(gl)try{initGL()}catch(e){G=null;say('3D failed to start: '+e.message)}
@@ -746,6 +801,6 @@ if(!G){$('step').disabled=true;$('step').textContent='3D isn\u2019t available he
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&F.on&&!xr&&!F.paused&&F.mode!=='report')pauseF()});
 const fit=()=>{if(F.on)sizeFP();else sizeBoard();if(F.on&&F.mode==='report'&&!xr)drawReportCanvas()};new ResizeObserver(fit).observe(document.body);document.fonts?.ready.then(()=>{B.dirty=true});
 rescout();sizeBoard();panel();requestAnimationFrame(loop);
-window.FV={B,F,TUNE,Rep,PRESETS,get grip(){return gripNow()},scoutSome,throwAt,enter,leave,newRep,play:P,get lib(){return lib}};
+window.FV={practice,fitArm,speedFor,get fit(){return armFit},B,F,TUNE,Rep,PRESETS,get grip(){return gripNow()},scoutSome,throwAt,enter,leave,newRep,play:P,get lib(){return lib}};
 }
 </script></body></html>
