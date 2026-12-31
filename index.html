@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
 <style>
-/* BULTIVISION v0.8  one file, no libraries.
+/* BULTIVISION  one file, no libraries.
    1 ENGINE  2 PLAYS  3 STATE  4 BOARD  5 FIRST PERSON  6 DRAWING IN 3D  7 INPUT  8 LOOPS AND VR */
 :root{color-scheme:dark;--deep:#12301f;--green:#1d4a31;--line:#2f6446;--chalk:#f4f1e4;--soft:#b9cdbd;--cyan:#5fe0ec;--coral:#ff8f78;--sun:#ffd866}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
@@ -30,6 +30,7 @@ canvas{display:block;touch-action:none}
 #clock{width:3.2em;text-align:right;font-variant-numeric:tabular-nums}
 #side{overflow-y:auto;padding:12px 16px calc(20px + env(safe-area-inset-bottom,0px));-webkit-overflow-scrolling:touch}
 #side h1{font-size:26px;line-height:1.05;margin:0}
+#side h1 small{font-size:18px;font-weight:600;color:var(--sun)}
 #side h2{font-size:18px;margin:0}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}.row>*{flex:1 1 auto}
 .f{display:grid;grid-template-columns:108px minmax(0,1fr);gap:8px;align-items:center;margin-top:10px}.f>span{color:var(--soft)}
@@ -43,7 +44,7 @@ textarea{width:100%;min-height:64px;margin-top:8px;font-size:16px;-webkit-user-s
  <div id="bw"><canvas id="b" aria-label="Play board. Drag players and arrows."></canvas><p id="tip"></p></div>
  <div id="bar"><button id="play">Run</button><input id="scrub" type="range" min="0" max="10" step="0.02" value="0" aria-label="Time in the rep"><span id="clock">0.0 s</span><button id="ringsB" aria-pressed="true">Show open</button></div>
  <section id="side">
-  <h1>Bultivision</h1>
+  <h1>Bultivision <small id="ver"></small></h1>
   <div class="row"><button class="go" id="step">Step onto the field</button><button class="go" id="vr" hidden>Enter VR</button></div>
   <div id="sel" class="card" hidden></div>
   <div class="card">
@@ -82,6 +83,7 @@ textarea{width:100%;min-height:64px;margin-top:8px;font-size:16px;-webkit-user-s
 </section>
 <script>
 {'use strict';
+const VERSION='v0.8.1'; // shown on the start page and the VR menu: change it with every release
 /* ===== 1. ENGINE =====================================================
    Everything is in yards. x runs 0..40 across the field, y runs 0..110
    (goal lines at 20 and 90). The offense always attacks toward higher y.
@@ -336,7 +338,8 @@ const PRESETS=[
 ];
 
 /* ===== 3. STATE ====================================================== */
-const $=i=>document.getElementById(i), KEY='field-vision-1', copyOf=o=>JSON.parse(JSON.stringify(o));
+const $=i=>document.getElementById(i);$('ver').textContent=VERSION;
+const  KEY='field-vision-1', copyOf=o=>JSON.parse(JSON.stringify(o));
 let lib=PRESETS.map(copyOf),cur=0,undo=[],after='go',layouts=true;
 const num=v=>typeof v==='number'&&isFinite(v);
 function validPlay(p){const pt=a=>Array.isArray(a)&&a.length===2&&a.every(num);
@@ -775,7 +778,7 @@ function drawPanel(){const g=pc.getContext('2d');g.clearRect(0,0,1024,720);g.fil
   if(F.prac)pracPanel(g,ft);
   else if(F.mode==='report'){g.fillText(F.verdict.h,44,84);ft(34);g.fillStyle='#cfe0d3';wrap(g,F.verdict.p,44,134,936,40);chart(g,44,232,936,310,30);g.textAlign='left';g.textBaseline='alphabetic';ft(32);g.fillStyle='#ffd866';g.fillText(`Trigger: go again     A or X: slow replay     ${score()}`,44,606);
     g.fillStyle='#cfe0d3';ft(30);g.fillText(`B or Y: menu${F.stages.length>1?`     Stick: throw ${F.si+1} of ${F.stages.length}`:''}`,44,660)}
-  else{g.fillText(F.play.name,44,90);ft(38);ft(35);g.fillStyle='#cfe0d3';let y=140;for(const s of['Plant your left foot where you want to pivot.','Forehand: hold the right trigger, swing, let go.','Backhand: hold the right grip button, swing, let go.','Handle level = flat disc. Tilt the handle to curve it.','Let go without swinging and you keep the disc.','Left trigger: reset pivot     Left grip: show who is open','A or X: practice throws and calibrate','Left grip on this menu: gratuitous layouts '+(layouts?'on':'off'),'B or Y: defenders '+P().stance+'     Stick: change play'])y=wrap(g,s,44,y,936,42)+8;ft(44,700);g.fillStyle='#ffd866';g.fillText('Pull the trigger when your foot is set',44,672)}
+  else{g.fillText(F.play.name,44,90);ft(44,700);g.textAlign='right';g.fillStyle='#ffd866';g.fillText(VERSION,980,88);g.textAlign='left';ft(38);ft(35);g.fillStyle='#cfe0d3';let y=140;for(const s of['Plant your left foot where you want to pivot.','Forehand: hold the right trigger, swing, let go.','Backhand: hold the right grip button, swing, let go.','Handle level = flat disc. Tilt the handle to curve it.','Let go without swinging and you keep the disc.','Left trigger: reset pivot     Left grip: show who is open','A or X: practice throws and calibrate','Left grip on this menu: gratuitous layouts '+(layouts?'on':'off'),'B or Y: defenders '+P().stance+'     Stick: change play'])y=wrap(g,s,44,y,936,42)+8;ft(44,700);g.fillStyle='#ffd866';g.fillText('Pull the trigger when your foot is set',44,672)}
   gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,G.panel);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,pc);gl.generateMipmap(gl.TEXTURE_2D);gl.activeTexture(gl.TEXTURE0);panelDirty=false}
 /* ---- the real throw ----
    Right trigger held = forehand grip, right grip button held = backhand grip (it wins if both are down).
