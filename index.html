@@ -83,7 +83,7 @@ textarea{width:100%;min-height:64px;margin-top:8px;font-size:16px;-webkit-user-s
 </section>
 <script>
 {'use strict';
-const VERSION='v0.8.3'; // shown on the start page and the VR menu: change it with every release
+const VERSION='v0.9'; // shown on the start page and the VR menu: change it with every release
 /* ===== 1. ENGINE =====================================================
    Everything is in yards. x runs 0..40 across the field, y runs 0..110
    (goal lines at 20 and 90). The offense always attacks toward higher y.
@@ -113,17 +113,17 @@ const TUNE={
   discSpace:.7,             // his chest never gets closer to yours than this: two half-bodies plus one disc (yd)
   foot:-.16,                // your planted left foot, left of your head when you stand square (m)
   /* the real throw: h = how fast the disc is moving in your hand, in metres a second */
-  armMax:70,                // the farthest your arm can throw it (yd)
-  swingMin:1.6,             // slower than this, measured against your body, and the disc stays in your hand
-  swingPath:.12,            // your hand must also have swung at least this far past your body (m)
+  swingMin:1.2,             // slower than this, measured against your body, and the disc stays in your hand
+  swingPath:.07,            // your hand must also have swung at least this far past your body (m)
   takeBack:.3,              // grab the disc again within this many seconds and it was a grip switch, not a throw
-  drag:.42,                 // how much the disc slows in the air: it leaves (1+drag) and arrives (1-drag) times its average speed
-  swingGain:.9,              // raise it if your throws come up short, lower it if they sail
+  launch:4, noseUp:3,       // a level throw leaves this many degrees upward, with the disc's nose this much higher still
+  swingGain:.82,             // raise it if your throws come up short, lower it if they sail
+  snap:.17, snapFore:.07,   // extra snap for swings over 6 m/s, backhand and forehand: raise it if only your hard throws come up short
   swingLook:.14,            // the fastest moment in this many seconds before you let go is the throw
   swingAim:.06,             // the direction you are swinging over this many seconds before you let go is the aim
   foreOut:.12,              // forehand: the disc's centre is this far out of the top of the controller (m)
   lever:.1,                 // the disc's centre is this far past your hand, so a wrist snap counts (m)
-  curve:.3,                 // how much a tilted disc bends
+  spin:50,                  // how fast it spins at 31 mph (radians a second); harder throws spin faster
   layouts:.3,               // how often a throw gets a gratuitous layout, when they're on
   party:5,                  // how long the team celebrates a goal before the report comes up (s)
   stall:10
@@ -141,6 +141,21 @@ function move(p,tx,ty,top,stop){
   const ax=wx-p.vx,ay=wy-p.vy,a=hyp(ax,ay),lim=(ax*p.vx+ay*p.vy<0?TUNE.brake:TUNE.accel)*dt;
   const k=a>lim?lim/a:1; p.vx+=ax*k;p.vy+=ay*k; p.x+=p.vx*dt;p.y+=p.vy*dt;
 }
+
+/* A 175 g Ultra-Star in flight. The equations, weight and spin inertia are from Sarah Hummel's Ultra-Star study (UC Davis, 2003), with the
+   wind-tunnel lift, drag and tipping numbers it uses (Potts and Crowther, 2002). Metres and seconds; x right, y along the throw, z up.
+   Fast, the air pushes the nose down; slow, it pushes the nose up. The spin turns that push sideways, so a fast flat flick drifts left and
+   then straightens or fades back right as it slows, and a backhand does the opposite. */
+const LIFT=[-.225,-10,0,-3,.15,0,.45,5,.725,10,.975,15,1.2,20,1.45,25,1.675,30],DRAG=[.15,-10,.08,-3,.1,0,.15,5,.26,10,.39,15,.57,20,.75,25,.92,30],TIP=[-.038,-10,-.022,-5,-.014,-3,-.006,0,-.006,3,-.002,6,0,9,.01,12,.022,15,.044,20,.06,23,.084,26,.11,30];
+const wind=(a,x)=>{let i=3;while(i<a.length-1&&x>a[i])i+=2;return a[i-3]+(a[i-1]-a[i-3])*clamp((x-a[i-2])/(a[i]-a[i-2]),0,1)};
+function ultraStar(speed,up,nose,tilt,way,h){ // way: 1 forehand, -1 backhand
+  const X=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],unit=a=>{const l=hyp(...a)||1;return a.map(q=>q/l)},A=.058556,mass=.175,dia=.273,N=2,dt=TUNE.dt/N,W=.002352*TUNE.spin*Math.max(.8,speed/13.9),t=clamp(tilt||0,-1.3,1.3),a0=up+nose;
+  let v=[0,speed*Math.cos(up),speed*Math.sin(up)],p=[0,0,h],n=unit([Math.sin(t),-Math.sin(a0)*Math.cos(t),Math.cos(a0)*Math.cos(t)]);const out=[[0,0,h/.9144]];
+  for(let k=1;k<600*N;k++){const s=hyp(...v),d=v.map(q=>q/s),vn=v[0]*n[0]+v[1]*n[1]+v[2]*n[2],f=unit(v.map((q,i)=>q-vn*n[i])),left=X(n,f),at=-Math.asin(clamp(vn/s,-1,1))*57.3,q=.6125*s*s*A,l=unit(X(d,left)),
+      tip=q*dia*wind(TIP,at)/W*way,dive=q*dia*Math.max(0,.004-.0004*at)/W,cl=q*wind(LIFT,at)/mass,cd=q*wind(DRAG,at)/mass;
+    n=unit(n.map((c,i)=>c+(f[i]*dive-left[i]*tip)*dt));v=v.map((c,i)=>c+(cl*l[i]-cd*d[i]-(i===2?9.81:0))*dt);p=p.map((c,i)=>c+v[i]*dt);
+    if(k%N===0||p[2]<.03)out.push([p[1]/.9144,p[0]/.9144,Math.max(.03,p[2]/.9144)]);if(p[2]<.03)break}
+  out.push(out[out.length-1]);return out}
 
 class Rep{
   constructor(play,seed,init){
@@ -229,7 +244,8 @@ class Rep{
       move(D,g[0],g[1],TUNE.top,true)});
   }
   /* ---- the disc ---- */
-  path(u){const D=this.disc,w=Math.min(u,1),k=D.drag||0,v=w*(1+k-k*w),b=D.bend*Math.sin(Math.PI*v),L=D.len||1,nx=-(D.ey-D.sy)/L,ny=(D.ex-D.sx)/L;
+  path(u){const D=this.disc;if(D.pts){const f=clamp(u*D.T/TUNE.dt,0,D.pts.length-1.001),i=f|0,a=D.pts[i],b=D.pts[i+1],m=f-i,y=a[0]+(b[0]-a[0])*m,x=a[1]+(b[1]-a[1])*m;return[D.sx+D.ux*y+D.uy*x,D.sy+D.uy*y-D.ux*x,a[2]+(b[2]-a[2])*m]}
+    const v=Math.min(u,1),b=D.bend*Math.sin(Math.PI*v),L=D.len||1,nx=-(D.ey-D.sy)/L,ny=(D.ex-D.sx)/L;
     let x=D.sx+(D.ex-D.sx)*v+nx*b,y=D.sy+(D.ey-D.sy)*v+ny*b,eh=D.eh??1.25,h=D.sh+(eh-D.sh)*v+D.peak*4*v*(1-v);
     if(u>1){const s=(u-1)*D.T,k=Math.PI*D.bend/L,m=hyp(1,k);x+=((D.ex-D.sx)/L-nx*k)/m*6*s;y+=((D.ey-D.sy)/L-ny*k)/m*6*s;h=Math.max(.03,eh-1.9*s)}return[x,y,h]}
   /* first point on the disc's path this player can get to (rechecked every 6 frames) */
@@ -242,13 +258,12 @@ class Rep{
     else{ex=th.x;ey=th.y;let best=1e9;this.o.forEach((q,i)=>{if(i===this.T)return;const s=hyp(ex-q.x-q.vx*.5,ey-q.y-q.vy*.5);if(s<best){best=s;to=i}})}
     const l=hyp(ex-T.x,ey-T.y);if(l>TUNE.maxThrow){ex=T.x+(ex-T.x)/l*TUNE.maxThrow;ey=T.y+(ey-T.y)/l*TUNE.maxThrow}
     return{ex,ey,to}}
-  /* your arm motion as a flight. sw = {dx,dy: direction, h: speed, el: upward angle, tilt: right edge down, grip} */
-  flight(sw,rh){const h=Math.min(sw.h*TUNE.swingGain,13),e=clamp(Math.sign(sw.el)*Math.max(0,Math.abs(sw.el)-.07),-.6,.6),up=Math.max(0,e);
-    let S=(4+2*h)*(1-.35*up),L=Math.min(TUNE.armMax,S*(.35+.16*h)*(1+.3*up)),eh=1.25;
-    if(e<0){const g=(rh-.15)/Math.tan(-e);if(g<L){L=Math.max(1.5,g);eh=.15}} // thrown at the grass
-    const k=clamp(Math.sin(sw.tilt)*TUNE.curve,-.18,.18),a=Math.atan(Math.PI*k),c=Math.cos(a),n=Math.sin(a);
-    /* it leaves along your swing and then curves away, so it lands off to that side */
-    return{S,L,eh,T:Math.max(.2,L*(1+TUNE.drag)/S),loft:L*Math.tan(up)/4,bend:L*k,dx:sw.dx*c+sw.dy*n,dy:sw.dy*c-sw.dx*n}}
+  /* your arm motion as a flight. sw = {dx,dy: direction, h: speed, el: upward angle, tilt: right edge down, grip}
+     pts = where the disc is each frame, in yards: [along your swing, to its right, height] */
+  flight(sw,rh){const S=Math.min(34,4+2*sw.h*TUNE.swingGain+(sw.grip==='fore'&&!sw.fit?TUNE.snapFore:TUNE.snap)*Math.max(0,sw.h-6)**2),e=clamp(Math.sign(sw.el)*Math.max(0,Math.abs(sw.el)-.07),-.6,.6),
+      up=(TUNE.launch+Math.max(0,S-17)*.32)/57.3,pts=ultraStar(S*.9144*(1-.35*Math.max(0,e)),e+up,TUNE.noseUp/57.3,sw.tilt,sw.grip==='back'?-1:1,rh*.9144);
+    const z=clamp(rh-.25,.1,1.25);let k=pts.findIndex((p,i)=>i&&p[2]<=z&&p[2]<pts[i-1][2]);if(k<0)k=pts.length-1; // where it comes down to a catchable height: that's the throw's distance
+    const[y,x]=pts[k],L=hyp(x,y)||.1;return{S,L,T:Math.max(.2,k*TUNE.dt),pts,side:x,dx:(sw.dx*y+sw.dy*x)/L,dy:(sw.dy*y-sw.dx*x)/L}}
   /* who goes for it: whoever can get there and is nearest to where it's headed */
   chaser(){const D=this.disc,near=q=>hyp(D.ex-q.x-q.vx*.5,D.ey-q.y-q.vy*.5);let to=null,b=1e9;
     this.o.forEach((q,i)=>{if(i===this.T)return;const c=near(q)+(this.meetNow(q,TUNE.reachO)?0:100);if(c<b){b=c;to=i}});return to}
@@ -262,7 +277,7 @@ class Rep{
     const around=best.dy>0&&best.dx*this.open<-.3,sp=around?TUNE.aroundSpeed:TUNE.discSpeed;
     this.disc={sx:best.sx,sy:best.sy,ex:a.ex,ey:a.ey,to:a.to,len:best.L,T:Math.max(.25,best.L/sp),t0:this.t,
       peak:.12+Math.max(0,best.L-8)*.055+Math.max(0,best.L-20)*.13,sh:rh,bend:best.L*(around?.1:.05)*-best.side,x:best.sx,y:best.sy,h:rh,around,blocked:best.c<TUNE.markSpan};
-    if(sw){const D=this.disc;Object.assign(D,{T:fl.T,drag:TUNE.drag,eh:fl.eh,bend:fl.bend,grip:sw.grip,mph:Math.round(fl.S*2.045)});D.peak=fl.eh<1?.03:.1+Math.max(0,fl.L-10)*.03+Math.max(0,fl.L-25)*.05+fl.loft;D.to=this.chaser()}
+    if(sw){const D=this.disc;Object.assign(D,{T:fl.T,pts:fl.pts,ux:sw.dx,uy:sw.dy,side:fl.side,grip:sw.grip,mph:Math.round(fl.S*2.045)});D.to=this.chaser()}
     this.thrown=this.t;this.say('throw',this.disc.to);
   }
   end(kind,i){let gap=9;if(this.disc)this.d.forEach((q,j)=>{if(j!==this.T)gap=Math.min(gap,hyp(q.x-this.disc.x,q.y-this.disc.y))});
@@ -478,7 +493,7 @@ function hud(){const w=F.seat!=null,N=F.play.o.length,rep=F.mode==='report',play
 }
 /* Gratuitous layouts: now and then someone dives who had it easily, or never had a chance. Only for show, the result is already decided. */
 function layout(r){const R=r.result,D=r.disc,N=r.o.length;if(!layouts||!D||D.T<.7||!['catch','dblock','drop'].includes(R.kind)||Math.random()>TUNE.layouts)return null;
-  const who=[],far=q=>hyp(q.x-D.x,q.y-D.y),no=q=>far(q)>1.6&&far(q)<7;if(R.kind==='catch'&&R.gap>=TUNE.clean)who.push(R.i);
+  const who=[],far=q=>hyp(q.x-D.x,q.y-D.y),no=q=>far(q)>1.6&&far(q)<7;if(R.kind==='catch'&&R.gap>=TUNE.clean&&D.h<1.6)who.push(R.i);
   const d=r.d.map((q,j)=>[j,q]).filter(([j,q])=>j!==r.T&&no(q)).sort((a,b)=>far(a[1])-far(b[1]))[0];if(d)who.push(N+d[0]);
   if(R.kind!=='catch'&&D.to!=null&&no(r.o[D.to]))who.push(D.to);
   return who.length?{j:who[Math.random()*who.length|0],t:r.t-.45,g:0}:null}
@@ -550,21 +565,22 @@ function stepFP(dt){
 
 /* ---- practice field (headset only): no defenders, the numbers for every throw, and calibration ---- */
 class Practice extends Rep{offense(){}defense(){}guard(i,D,x){return[x,-60]}}
-const REACH=[5,20,65],EACH=3,ARM='bultivision-arm';let armFit=null; // armFit = your swing speed (m/s) for a 5, 20 and 65 yard throw
+const REACH=[10,20,65],EACH=3,ARM='bultivision-arm-10';let armFit=null; // armFit = your swing speed (m/s) for a 10, 20 and 65 yard throw
 const okFit=a=>Array.isArray(a)&&a.length===3&&a.every(num)&&a[0]>.2&&a[1]>a[0]*1.1&&a[2]>a[1]*1.1;
 try{const a=JSON.parse(localStorage.getItem(ARM)||'null');if(okFit(a))armFit=a}catch{}
 const keepFit=a=>{armFit=a;try{a?localStorage.setItem(ARM,JSON.stringify(a)):localStorage.removeItem(ARM)}catch{}};
 /* the game's own swing speed for a flat throw of so many yards */
-const speedFor=REACH.map(y=>{let a=0,b=16;for(let k=0;k<30;k++){const m=(a+b)/2;Rep.prototype.flight({h:m,el:0,tilt:0,dx:0,dy:1},1.1).L<y?a=m:b=m}return a});
+const speedFor=REACH.map(y=>{let a=0,b=16;for(let k=0;k<18;k++){const m=(a+b)/2;Rep.prototype.flight({h:m,el:0,tilt:0,dx:0,dy:1},1.1).L<y?a=m:b=m}return a});
 /* your swing speed turned into the game's, through your three calibrated throws */
 function fitArm(v){if(!armFit)return v;const x=[0,...armFit],y=[0,...speedFor];let k=1;while(k<3&&v>x[k])k++;return y[k-1]+(v-x[k-1])/(x[k]-x[k-1])*(y[k]-y[k-1])}
 const pracPlay={id:'practice',name:'Practice',force:'flick',stance:'under',cushion:2,react:260,o:[{n:1,role:'T',x:20,y:20}]};
 function practice(){F.prac={n:0,log:[],cal:null,msg:''};F.intro=false;F.play=pracPlay;F.init=undefined;F.seed=1;const rep=new Practice(pracPlay,1);rep.t=1e9;F.sc={rep,snaps:[],open:[[]],k:0,done:true};
   F.stages=[];F.si=0;F.run=null;F.t=0;F.mode='live';F.paused=false;F.slow=1;F.blink=9;F.toast='';F.verdict=null;F.mk=[];F.mp=[0,0,1.1];if(F.head)F.base=F.head.slice();F.panelAt=null;panelDirty=true}
 function pracThrow(th){const P=F.prac,c=P.cal,w=th.sw,r=new Practice(pracPlay,1);
-  if(c){c.v[c.k].push(w.arm);w.h=speedFor[c.k];w.el=0}
+  if(c){c.v[c.k].push(w.arm);w.h=speedFor[c.k];w.el=0;w.fit=true}
   r.throwIt(th);r.finish();F.run=r;F.t=0;F.mode='flight';P.wait=.5;const D=r.disc,N=r.o.length*8;let top=0;for(const f of r.frames)if(f[N+3]>.5)top=Math.max(top,f[N+2]);
-  P.log.unshift({n:++P.n,grip:w.grip,arm:w.arm*2.237,mph:D.mph,sec:D.T,yd:D.len,ft:top*3,up:w.up*57.3,tilt:w.tilt*57.3,bend:D.len*Math.sin(Math.atan(Math.PI*D.bend/D.len)),cal:c?REACH[c.k]:0,x:D.ex-20,y:D.ey-20});P.log.length=Math.min(P.log.length,6);P.msg='';
+  const end=D.pts[D.pts.length-1],[lx,ly]=r.path(1e9); // where it comes down on the grass, a little past where it could be caught
+  P.log.unshift({n:++P.n,grip:w.grip,arm:w.arm*2.237,mph:D.mph,land:hyp(end[0],end[1]),yd:D.len,ft:top*3,up:w.up*57.3,tilt:w.tilt*57.3,bend:end[1],cal:c?REACH[c.k]:0,x:D.ex-20,y:D.ey-20,lx:lx-20,ly:ly-20});P.log.length=Math.min(P.log.length,6);P.msg='';
   if(c&&c.v[c.k].length>=EACH&&++c.k>=3){const m=c.v.map(a=>a.slice().sort((p,q)=>p-q)[EACH>>1]);P.cal=null;
     if(okFit(m)){keepFit(m);P.msg='Calibrated to your arm. Throw a few to check it.'}else P.msg='Those three swings were too alike. A or X to try again.'}
   snd('throw');panelDirty=true}
@@ -578,12 +594,14 @@ function pracField(){const P=F.prac,c=P.cal;
   const sign=(n,x,z,s,k)=>{const t=String(n);for(let i=0;i<t.length;i++)face([x+(i-(t.length-1)/2)*s*1.7,s*1.3,z],[1,0,0],[0,1,0],s,s*1.28,[+t[i]*100/1024,0,(+t[i]*100+100)/1024,1],k,0)};
   for(let y=10;y<=70;y+=10){const z=-y*YD,s=.2+y*.012;for(const x of[-5,5])rodAt([x*YD,0,z],[x*YD,.32,z],.10,[.98,.48,.12]);sign(y,6.6*YD+s*2,z,s,[1,1,.95,.8])}
   for(const y of c?[REACH[c.k]]:REACH){const w=.6+y*.035;flatDisc(0,-y*YD,w,c?[1,.85,.35,.95]:[.95,.95,.88,.5],2,.02);if(c)sign(y,0,-y*YD,.25+y*.02,[1,.85,.35,1])}
-  P.log.forEach((q,i)=>{if(i||!F.run)flatDisc(q.x*YD,-q.y*YD,.16+q.yd*.006,[.37,.95,1,i?.35:.95],1,.025)})}
+  P.log.forEach((q,i)=>{if(!i&&F.run)return;const w=.3+q.land*.014; // blue: where it could be caught. White: where it landed
+    if(!i)rodAt([q.x*YD,.05,-q.y*YD],[q.lx*YD,.05,-q.ly*YD],.03,[.8,.92,.95]);flatDisc(q.x*YD,-q.y*YD,w,[.37,.95,1,i?.3:.95],1,.07);flatDisc(q.lx*YD,-q.ly*YD,w,[1,1,1,i?.3:.95],1,.09)})}
 function pracPanel(g,ft){const P=F.prac,c=P.cal,q=P.log[0],side=(v,u)=>Math.abs(v)<(u?.1:1)?'0':`${Math.abs(v).toFixed(u?1:0)}${u?'':'\u00b0'} ${v>0?'right':'left'}`;
-  g.fillText(c?`Throw it ${REACH[c.k]} yards`:'Practice throws',44,84);ft(34);g.fillStyle='#ffd866';
+  g.fillText(c?`Throw to a teammate ${REACH[c.k]} yards away`:'Practice throws',44,84);ft(34);g.fillStyle='#ffd866';
   g.fillText(c?`${['Soft and short.','A normal, comfortable throw.','Your hardest throw.'][c.k]}  Throw ${c.v[c.k].length+1} of ${EACH}.`:P.msg||(armFit?'Calibrated to your arm.':'Standard arm. Calibrate to fit it to yours.'),44,134);
-  const X=[36,72,146,258,374,452,526,620,738,988],H=['#','Grip','Arm mph','Disc mph','Yards','Air s','High ft','Release','Disc tilt','Curve yd'];ft(28);g.fillStyle='#b9cdbd';H.forEach((t,i)=>{g.textAlign=i===9?'right':'left';g.fillText(t,X[i],200)});
-  P.log.forEach((q,m)=>{ft(m?30:34,m?600:700);g.fillStyle=m?'#cfe0d3':'#f4f1e4';[q.n,q.grip==='fore'?'Fore':'Back',q.arm.toFixed(0),q.mph,q.yd.toFixed(0),q.sec.toFixed(1),q.ft.toFixed(0),Math.abs(q.up)<1?'level':`${Math.abs(q.up).toFixed(0)}\u00b0 ${q.up>0?'up':'down'}`,side(q.tilt),side(q.bend,1)].forEach((t,i)=>{g.textAlign=i===9?'right':'left';g.fillText(t,X[i],252+m*52)})});
+  const X=[36,72,146,258,374,452,526,620,738,988],H=['#','Grip','Arm mph','Disc mph','Catch','Lands','High ft','Release','Disc tilt','Curve yd'];ft(28);g.fillStyle='#b9cdbd';H.forEach((t,i)=>{g.textAlign=i===9?'right':'left';g.fillStyle=i===4?'#5ef2ff':i===5?'#fff':'#b9cdbd';g.fillText(t,X[i],200)});
+  g.textAlign='left';[['#5ef2ff','where it could be caught (yards)',44],['#fff','where it lands (yards)',520]].forEach(([k,t,x])=>{g.fillStyle=k;g.beginPath();g.arc(x+12,586,12,0,7);g.fill();g.fillText(t,x+36,596)});
+  P.log.forEach((q,m)=>{ft(m?30:34,m?600:700);g.fillStyle=m?'#cfe0d3':'#f4f1e4';[q.n,q.grip==='fore'?'Fore':'Back',q.arm.toFixed(0),q.mph,q.yd.toFixed(0),q.land.toFixed(0),q.ft.toFixed(0),Math.abs(q.up)<1?'level':`${Math.abs(q.up).toFixed(0)}\u00b0 ${q.up>0?'up':'down'}`,side(q.tilt),side(q.bend,1)].forEach((t,i)=>{g.textAlign=i===9?'right':'left';g.fillText(t,X[i],252+m*52)})});
   g.textAlign='left';if(!q){ft(34);g.fillStyle='#cfe0d3';g.fillText('Swing and let go. Your numbers show up here.',44,260)}
   ft(32);g.fillStyle='#ffd866';g.fillText(c?'A or X: take back the last throw     B or Y: stop':`A or X: calibrate     B or Y: menu${armFit?'     Left grip: clear calibration':''}`,44,660)}
 
@@ -691,11 +709,14 @@ function person(id,x,z,vx,vz,look,kit,n,o){
   const str=String(n),w=str.length>1?.062:.085,cx=(m,sg)=>{const tilt=[f[0]*Math.sin(lean),Math.cos(lean),f[2]*Math.sin(lean)];for(let i=0;i<str.length;i++){const off=(i-(str.length-1)/2)*.125*sg,c=at(chestF*.62+m,off,hip+.34),d=+str[i];face(c,r.map(v=>v*sg),tilt,w,w*1.28,[d*100/1024,0,(d*100+100)/1024,1],kit.num,0)}};
   cx(-.135,1);cx(.135,-1);
 }
+const REACHED=1.14; // from the hips to a disc held at full stretch (m)
 /* tip everything just drawn for one athlete into a dive: p = 0 upright to 1 flat out, g = 0 in the air to 1 on the grass */
-function dive(id,x,z,p,g,from){const a=yaws[id],f=[Math.sin(a),-Math.cos(a)],A=1.5*p*p*(3-2*p),c=Math.cos(A),s=Math.sin(A),H=.95,Y=(H+.12*Math.sin(Math.PI*p))*(1-g)+.2*g,back=-.4*p+.5*g;
+function dive(id,x,z,p,g,from,grab){ // grab = height of the disc being caught: the hands go to it
+  const a=yaws[id],f=[Math.sin(a),-Math.cos(a)],A=1.5*p*p*(3-2*p),c=Math.cos(A),s=Math.sin(A),H=.95,Y=((grab?H+(clamp(grab-REACHED*Math.cos(1.5),.3,1.35)-H)*p:H)+.12*Math.sin(Math.PI*p))*(1-g)+.2*g,back=(grab?0:-.4*p)+.5*g;
   const turn=(m,i,pt)=>{const X=m[i]-(pt?x:0),U=m[i+1]-(pt?H:0),Z=m[i+2]-(pt?z:0),F_=X*f[0]+Z*f[1],n=F_*c+U*s-F_+(pt?back:0);m[i]+=n*f[0];m[i+2]+=n*f[1];m[i+1]=U*c-F_*s+(pt?Y:0)};
   [G.ball,G.rod].forEach((m,k)=>{for(let i=from[k]*20;i<m.c*20;i+=20){turn(m.data,i);turn(m.data,i+4);turn(m.data,i+8);turn(m.data,i+12,1)}});
-  for(let i=from[2]+60;i<Q.length;i+=10)turn(Q,i,1)} // the first 60 numbers are the shadow, which stays on the ground
+  for(let i=from[2]+60;i<Q.length;i+=10)turn(Q,i,1);
+  return[x+f[0]*(back+REACHED*s),Y+REACHED*c,z+f[1]*(back+REACHED*s)]} // the first 60 numbers are the shadow, which stays on the ground
 let panelDirty=true,note=null,hands=[],eyeH=1.7;
 function camSpot(fr){const N=F.play.o.length,T=F.play.o.find(q=>q.role==='T');if(F.seat==null)return[0,0];const k=F.seat*4;return[(fr[k]-T.x)*YD,-(fr[k+1]-T.y)*YD]}
 /* teammates run in, then bounce around you with their arms up */
@@ -708,10 +729,15 @@ function world(dt){
   const fr=frames(),fi=clamp(F.t/TUNE.dt,0,fr.length-1),a=fr[Math.floor(fi)],b=fr[Math.min(fr.length-1,Math.floor(fi)+1)],u=fi%1,O=F.play.o,N=O.length,ti=O.findIndex(q=>q.role==='T'),T=partyOn()?F.party:O[ti];
   const L=k=>a[k]+(b[k]-a[k])*u,wx=k=>(L(k)-T.x)*YD,wz=k=>-(L(k+1)-T.y)*YD;
   const live=F.mode!=='report'&&!F.paused&&F.mode!=='ready',k=N*8,air=a[k+3]>.5;
-  const disc=[wx(k),L(k+2)*YD,wz(k)];G.ball.c=G.rod.c=0;Q=[];if(F.party&&!F.paused)F.party.t+=dt;if(partyOn()){partyScene(dt);return cones(T)}
+  const disc=[wx(k),L(k+2)*YD,wz(k)];G.ball.c=G.rod.c=0;Q=[];let held=null;if(F.party&&!F.paused)F.party.t+=dt;if(partyOn()){partyScene(dt);return cones(T)}
   const near=(x,z)=>air&&hyp(disc[0]-x,disc[2]-z)<1.9?disc:null,o={dt:live?dt*F.slow:0,t:F.t};
   const lay=F.run&&F.run.lay,lp=lay?clamp((F.t-lay.t)/.4,0,1):0;if(lay)lay.g=F.t>=F.run.t-1e-6?Math.min(1,lay.g+dt/.25):0;
-  const someone=(j,id,x,z,vx,vz,look,kit,n,q)=>{if(!lp||lay.j!==j)return person(id,x,z,vx,vz,look,kit,n,q);const from=[G.ball.c,G.rod.c,Q.length];person(id,x,z,vx,vz,[disc[0],disc[2]],kit,n,{...q,dive:true,reach:[x,9,z]});dive(id,x,z,lp,lay.g,from)};
+  const got=lp&&F.run.result.kind==='catch'&&lay.j===F.run.result.i; // the diver is the one who catches it
+  const someone=(j,id,x,z,vx,vz,look,kit,n,q)=>{if(!lp||lay.j!==j)return person(id,x,z,vx,vz,look,kit,n,q);
+    const e=fr[fr.length-1],K=N*8,W=(a,c)=>[(a-T.x)*YD,-(c-T.y)*YD],E=W(e[j*4],e[j*4+1]),D=W(e[K],e[K+1]);let d=[D[0]-E[0],D[1]-E[1]],l=hyp(...d);
+    if(got&&hyp(e[j*4+2],e[j*4+3])>2){d=[e[j*4+2],-e[j*4+3]];l=hyp(...d)}if(l>.05){const a=Math.atan2(d[0],-d[1]);let t=a-(yaws[id]??a);t=Math.atan2(Math.sin(t),Math.cos(t));yaws[id]=a-t*(1-lp);look=[x+d[0]*50,z+d[1]*50];d=d.map(v=>v/l)}else d=[0,-1];
+    if(got){const m=lp*lp*(3-2*lp);x+=(D[0]-d[0]*REACHED-E[0])*m;z+=(D[1]-d[1]*REACHED-E[1])*m}
+    const from=[G.ball.c,G.rod.c,Q.length];person(id,x,z,vx,vz,look,kit,n,{...q,dive:true,reach:[x,9,z]});const h=dive(id,x,z,lp,lay.g,from,got&&e[K+2]*YD);if(got&&F.t>=F.run.t-1e-6)held=h};
   for(let i=0;i<N;i++){const x=wx(i*4),z=wz(i*4),vx=L(i*4+2),vz=-L(i*4+3);
     if(i!==F.seat&&!(i===ti&&F.seat==null))someone(i,i,x,z,vx,vz,[disc[0],disc[2]],OFF,O[i].n,{...o,reach:near(x,z)});
     const on=(F.rings||F.mode==='replay')&&F.sc.open[i][Math.floor(F.t/.2)]&&!(F.run&&F.mode==='report');if(on&&i!==F.seat)flatDisc(x,z,.75,[.37,.95,1,.95],2,.02);
@@ -719,6 +745,7 @@ function world(dt){
     const j=(N+i)*4,mk=i===ti&&F.seat==null&&F.mk[Math.min(F.mk.length-1,Math.round(F.t/TUNE.dt))]||null,dx=wx(j)+(mk?mk[0]*YD:0),dz=wz(j)-(mk?mk[1]*YD:0);if(F.prac||N+i===F.seat||(i===ti&&(F.mode==='report'||F.intro)&&F.seat==null))continue;
     someone(N+i,20+i,dx,dz,L(j+2),-L(j+3),i===ti?(xr&&F.body?[F.body[0]*YD,-F.body[1]*YD]:[F.piv*.62,0]):hyp(L(j+2),L(j+3))>1?[x,z]:[(x+disc[0])/2,(z+disc[2])/2],DEF,O[i].n,{...o,mark:i===ti&&hyp(dx,dz)<2.4,arm:mk?mk[2]*YD:1,reach:i!==ti?near(dx,dz):null})}
   if(F.hover&&F.hover.x!=null&&F.mode==='live')flatDisc((F.hover.x-T.x)*YD,-(F.hover.y-T.y)*YD,.6,[1,.85,.35,.8],2,.024);
+  if(held)held.forEach((v,i)=>disc[i]=v); // it stays in the diver's hands
   if(air||F.seat!=null){const s=.165,tl=air?.18:0;put(G.ball,[s,tl*s,0],[-.022*tl,.022,0],[0,0,s],disc,[.90,1,1]);put(G.ball,[s*.8,tl*s*.8,0],[0,.024,0],[0,0,s*.8],[disc[0],disc[1]+.004,disc[2]],[.25,.78,.86]);flatDisc(disc[0],disc[2],.22,[.03,.08,.04,.4],1,.014)}
   if(F.seat==null&&!F.run){const far=xr&&F.off>1.35,fx=xr?TUNE.foot:0;flatDisc(fx,0,.13,far?[1,.45,.35,.9]:[.95,.95,.88,.7],1,.015);flatDisc(fx,0,1.55,far?[1,.45,.35,.9]:[.95,.95,.88,.28],2,.013)}
   if(F.prac)pracField();
@@ -793,7 +820,7 @@ function drawPanel(){const g=pc.getContext('2d');g.clearRect(0,0,1024,720);g.fil
    Letting go throws. arm = which of the two you are holding; trail = where the disc has just been. */
 let arm={trigger:false,grip:false},trail=[];
 const gripNow=()=>arm.grip?'back':arm.trigger?'fore':null;
-const isDown=(b,was)=>!!b&&(b.value>0?b.value>(was?.35:.55):!!b.pressed);
+const isDown=(b,was,firm)=>!!b&&(b.value>0?b.value>(was?.35:firm?.9:.55):!!b.pressed);
 /* the disc in your hand, g = palm pose (z runs along the handle, x out of the back of the hand, y back up the arm).
    The handle lies along the rim: handle level = disc flat, tip the handle and the disc tips with it.
    Backhand: the disc sits in front of the fingers. Forehand: it comes out of the top (thumb end) of the controller. */
@@ -804,29 +831,34 @@ function discPose(g,grip){const X=[g[0],g[1],g[2]],Y=[g[4],g[5],g[6]],Z=[g[8],g[
   return new Float32Array([...x,0,...n,0,...Z,0,...[0,1,2].map(i=>g[12+i]+(grip==='fore'?-Z[i]*TUNE.foreOut:c[i]*.11)),1])}
 /* how hard: the fastest moment just before you let go, averaged with its neighbours.
    which way: where the disc was heading as you let go. */
-function swing(t){const w=trail.filter(q=>t-q.t<=TUNE.swingLook*1000),v=[];
-  for(let i=2;i<w.length;i++){const a=w[i-2],b=w[i],k=(b.t-a.t)/1000;if(k<.004)continue;const q=b.p.map((x,j)=>(x-a.p[j])/k),s=hyp(...q);if(s<25)v.push({q,s,at:w[i-1]})}
+function swing(t,key,look){const w=trail.filter(q=>t-q.t<=look*1000),v=[];
+  for(let i=2;i<w.length;i++){const a=w[i-2],b=w[i],k=(b.t-a.t)/1000;if(k<.004)continue;const q=b[key].map((x,j)=>(x-a[key][j])/k),s=hyp(...q);if(s<25)v.push({q,s,at:w[i-1]})}
   if(!v.length)return null;const top=v.reduce((a,b)=>b.s>a.s?b:a),sum=[0,0,0];let n=0;
   for(const q of v)if(Math.abs(q.at.t-top.at.t)<=26){n++;q.q.forEach((x,j)=>sum[j]+=x)}
-  const s=hyp(...sum)/n,l=v.filter(q=>t-q.at.t<=TUNE.swingAim*1000);let d=[0,1,2].map(j=>l.reduce((a,q)=>a+q.q[j],0)/(l.length||1));if(hyp(...d)<s*.4)d=sum; // you had already stopped: use the swing itself
-  const m=hyp(...d)||1;return{v:d.map(x=>x/m*s),at:w[w.length-1]}}
-/* was that a throw? Measured against your head, so a pivot or a step doesn't count: your hand has to swing past your body, and still be moving as you let go. */
-function threw(t){const w=trail.filter(q=>t-q.t<=250).map(q=>({t:q.t,p:q.p.map((v,i)=>v-q.b[i])})),e=w[w.length-1];let top=0,now=0,far=0;
-  for(let i=2;i<w.length;i++){const k=(w[i].t-w[i-2].t)/1000;if(k<.004)continue;const s=hyp(...w[i].p.map((v,j)=>(v-w[i-2].p[j])/k));if(s>25)continue;if(t-w[i].t<=TUNE.swingLook*1000)top=Math.max(top,s);now=s}
+  const s=hyp(...sum)/n,l=v.filter(q=>t-q.at.t<=TUNE.swingAim*1000);let d=[0,1,2].map(j=>l.reduce((a,q)=>a+q.q[j],0)/(l.length||1));if(hyp(...d)<s*.4||t-top.at.t>90)d=sum; // you had already stopped: use the swing itself
+  const m=hyp(...d)||1;return{v:d.map(x=>x/m*s),s,at:w[w.length-1]}}
+/* was that a throw? Measured against your head, so a pivot or a step doesn't count: your hand, or the disc in it, has to swing past your body. */
+function threw(t,key,look){const w=trail.filter(q=>t-q.t<=look*1000+110).map(q=>({t:q.t,p:q[key].map((v,i)=>v-q.b[i])})),e=w[w.length-1];let top=0,far=0;
+  for(let i=2;i<w.length;i++){const k=(w[i].t-w[i-2].t)/1000;if(k<.004||t-w[i].t>look*1000)continue;const s=hyp(...w[i].p.map((v,j)=>(v-w[i-2].p[j])/k));if(s<25)top=Math.max(top,s)}
   for(const q of w)far=Math.max(far,hyp(...q.p.map((v,j)=>v-e.p[j])));
-  return top>(F.prac?.cal?.7:armFit?Math.min(TUNE.swingMin,armFit[0]*.7):TUNE.swingMin)&&now>top*.3&&far>TUNE.swingPath}
+  return top>(F.prac?.cal?.7:armFit?Math.min(TUNE.swingMin,armFit[0]*.6):TUNE.swingMin)&&far>TUNE.swingPath}
+/* a flick is mostly wrist, so a forehand is also measured at the disc itself. Fingers can be slow off the trigger, so if nothing shows up just before you let go, look a little further back. */
+function findSwing(grip,t){for(const look of[TUNE.swingLook,TUNE.swingLook+.12]){const ok=threw(t,'p',look),a=ok&&swing(t,'p',look),b=grip==='fore'&&threw(t,'fore',look)&&swing(t,'fore',look);
+    if(b&&(!a||b.s*.85>a.s))return{...b,v:b.v.map(x=>x*.85)};if(a)return a}return null}
 /* your swing as a throw, or null if it wasn't one */
-function readSwing(grip,t){if(F.mode!=='live'||F.paused||F.run||!threw(t))return null;const w=swing(t);if(!w)return null;
+function readSwing(grip,t){if(F.mode!=='live'||F.paused||F.run)return null;const w=findSwing(grip,t);if(!w)return null;
   const[x,y,z]=w.v,f=hyp(x,z),s=hyp(x,y,z);if(f<.3)return null;
   const p=grip==='fore'?w.at.fore:w.at.p,n=w.at.up,tilt=Math.asin(clamp((n[0]*-z+n[2]*x)/f,-1,1)),nose=Math.asin(clamp(-(n[0]*x+n[2]*z)/f,-1,1));
-  return{rx:clamp((p[0]-F.base[0])/YD,-2.4,2.4),ry:clamp(-(p[2]-F.base[1])/YD,-2.4,2.4),rh:clamp((p[1]+(F.lift||0))/YD,.12,2.8),sw:{dx:x/f,dy:-z/f,h:fitArm(s),arm:s,up:Math.atan2(y,f),el:.6*Math.atan2(y,f)+.4*nose,tilt,grip}}}
+  return{rx:clamp((p[0]-F.base[0])/YD,-2.4,2.4),ry:clamp(-(p[2]-F.base[1])/YD,-2.4,2.4),rh:clamp((p[1]+(F.lift||0))/YD,.12,2.8),sw:{dx:x/f,dy:-z/f,h:fitArm(s),fit:!!armFit,arm:s,up:Math.atan2(y,f),el:.6*Math.atan2(y,f)+.4*nose,tilt,grip}}}
 let pend=null; // a backhand let go while the trigger is still down: a throw only if the trigger follows right away
 function launch(h,th){const P=F.prac,was=P&&{...P,log:P.log.slice(),cal:P.cal&&copyOf(P.cal)},fit=armFit;pend=null;throwAt(th);if(!F.run)return;
   F.hold=TUNE.takeBack;F.undo=()=>{if(P){Object.assign(P,was);if(armFit!==fit)keepFit(fit);F.t=0;panelDirty=true}F.run=null;F.stages[F.si]&&(F.stages[F.si].run=null);F.mode='live';for(let i=Math.round(F.t/TUNE.dt);i>=0&&!F.mk[i];i--)F.mk[i]=F.mp.slice();hud()};
   arm={trigger:false,grip:false};h.buzz(clamp(th.sw.arm/7,.3,1),70)}
-function letGo(k,h,t){const g=gripNow(),other=arm[k==='grip'?'trigger':'grip'];arm[k]=false;
-  if(k==='trigger'&&pend)return launch(h,pend.th);if(k==='trigger'&&g==='back')return;
-  const th=readSwing(g,t);if(!th)return;if(other)pend={th,t};else launch(h,th)}
+const why=s=>{if(F.prac&&!F.run){F.prac.msg=s;panelDirty=true}};
+let trigUp=-1e9; // when the trigger last let go: until your hand settles, a light squeeze on the handle isn't a grip
+function letGo(k,h,t){if(k==='trigger')trigUp=t;const g=gripNow(),other=arm[k==='grip'?'trigger':'grip'];arm[k]=false;
+  if(k==='trigger'&&pend)return launch(h,pend.th);if(k==='trigger'&&g==='back')return why('The grip button was down too, so that counts as a backhand. Let go of both to throw it.');
+  const th=readSwing(g,t);if(!th)return why('You let go, but the swing was too soft to count as a throw.');if(other)pend={th,t};else launch(h,th)}
 function vrButton(k,h){
   if(F.prac)return pracButton(k,h);
   if(k==='trigger'){if(F.mode==='report'||F.intro){F.intro=false;newRep()}else if(h.id==='left')F.base=F.head.slice()}
@@ -839,7 +871,7 @@ function xrFrame(t,f){if(!xr)return;xr.requestAnimationFrame(xrFrame);const dt=c
   const pose=f.getViewerPose(space);if(!pose)return;const lift=F.lift||0,hm=new Float32Array(pose.transform.matrix);F.head=[hm[12],hm[14]];F.headY=hm[13];if(!F.base)F.base=F.head.slice();hm[12]-=F.base[0];hm[14]-=F.base[1];F.off=hyp(hm[12]-TUNE.foot,hm[14]);F.body=[hm[12]/YD,-hm[14]/YD];hands=[];
   for(const s of xr.inputSources){if(s.targetRayMode!=='tracked-pointer')continue;const q=f.getPose(s.targetRaySpace,space),gp=s.gripSpace&&f.getPose(s.gripSpace,space);if(!q)continue;const m=q.transform.matrix,o=[m[12]-F.base[0],m[13]+lift,m[14]-F.base[1]],d=[-m[8],-m[9],-m[10]],h={id:s.handedness,o,d,buzz:(v,ms)=>s.gamepad?.hapticActuators?.[0]?.pulse?.(v,ms)?.catch?.(()=>{}),g:(()=>{const g=new Float32Array(gp?gp.transform.matrix:m);g[12]-=F.base[0];g[13]+=lift;g[14]-=F.base[1];return g})()};hands.push(h);
     if(h.id==='right'){const c=gp?gp.transform.matrix:m,q=discPose(c,'fore');trail.push({t,b:[F.head[0],F.headY,F.head[1]],fore:[q[12],q[13],q[14]],p:[0,1,2].map(i=>c[12+i]-c[4+i]*TUNE.lever),up:[q[4],q[5],q[6]]});while(t-trail[0].t>400)trail.shift()}
-    const b=s.gamepad?.buttons||[],ax=s.gamepad?.axes||[],x=ax[2]??ax[0]??0,was=k=>held[s.handedness+k],now={trigger:isDown(b[0],was('trigger')),grip:isDown(b[1],was('grip')),a:b[4]?.pressed,b:b[5]?.pressed,left:x<-.7,right:x>.7};
+    const b=s.gamepad?.buttons||[],ax=s.gamepad?.axes||[],x=ax[2]??ax[0]??0,was=k=>held[s.handedness+k],now={trigger:isDown(b[0],was('trigger')),grip:isDown(b[1],was('grip'),s.handedness==='right'&&(was('trigger')||t-trigUp<400)),a:b[4]?.pressed,b:b[5]?.pressed,left:x<-.7,right:x>.7};
     for(const k in now){const id=s.handedness+k,mine=h.id==='right'&&(k==='trigger'||k==='grip'),playing=!F.intro&&F.mode!=='report'&&F.mode!=='replay';
       if(now[k]&&!held[id]){h.buzz(.4,30);if(mine&&playing){if(F.hold>0&&F.run)F.undo();pend=null;arm[k]=true}else vrButton(k,h)}
       else if(!now[k]&&held[id]&&mine&&arm[k])letGo(k,h,t);
