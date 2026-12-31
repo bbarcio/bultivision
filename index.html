@@ -83,7 +83,7 @@ textarea{width:100%;min-height:64px;margin-top:8px;font-size:16px;-webkit-user-s
 </section>
 <script>
 {'use strict';
-const VERSION='v0.8.2'; // shown on the start page and the VR menu: change it with every release
+const VERSION='v0.8.3'; // shown on the start page and the VR menu: change it with every release
 /* ===== 1. ENGINE =====================================================
    Everything is in yards. x runs 0..40 across the field, y runs 0..110
    (goal lines at 20 and 90). The offense always attacks toward higher y.
@@ -848,7 +848,7 @@ function xrFrame(t,f){if(!xr)return;xr.requestAnimationFrame(xrFrame);const dt=c
   const main=hands.find(h=>h.id==='right')||hands[0];if(main){F.hand=[clamp(main.g[12]/YD,-2.2,2.2),clamp(-main.g[14]/YD,-2.2,2.2)];F.handH=clamp(main.g[13]/YD,.15,2.7)}
   if(F.intro||F.mode==='report'||F.mode==='replay'){arm={trigger:false,grip:false};pend=null}if(!F.intro)stepFP(dt);F.hover=null;
   world(dt);
-  const show=F.intro||F.prac||F.mode==='report';if(show){if(F.prac)F.panelAt=[-1.42,1.3,-1.81,.615,.788];else if(!F.panelAt){const y=Math.atan2(-hm[8],hm[10]*1);F.panelAt=[hm[12]+Math.sin(y)*0+-hm[8]/hyp(hm[8],hm[10])*1.15,Math.max(1.1,hm[13]+lift-.12),hm[14]-hm[10]/hyp(hm[8],hm[10])*1.15,hm[8]/hyp(hm[8],hm[10]),hm[10]/hyp(hm[8],hm[10])];panelDirty=true}
+  const show=F.intro||F.prac||F.mode==='report';if(show){if(F.prac)F.panelAt=[1.9,1.35,1.1,-.866,-.5]/* over your right shoulder, out of both throwing lanes */;else if(!F.panelAt){const y=Math.atan2(-hm[8],hm[10]*1);F.panelAt=[hm[12]+Math.sin(y)*0+-hm[8]/hyp(hm[8],hm[10])*1.15,Math.max(1.1,hm[13]+lift-.12),hm[14]-hm[10]/hyp(hm[8],hm[10])*1.15,hm[8]/hyp(hm[8],hm[10]),hm[10]/hyp(hm[8],hm[10])];panelDirty=true}
     if(panelDirty)drawPanel();const p=F.panelAt;face([p[0],p[1],p[2]],[p[4],0,-p[3]],[0,1,0],F.prac?.85:.62,F.prac?.598:.436,[0,0,1,1],[1,1,1,1],3)}else F.panelAt=null;
   for(const h of hands){const m=h.g,p=[m[12],m[13],m[14]];ballAt(p,.035,[.8,.6,.46]);if(h===main&&!F.run)heldDisc(discPose(m,gripNow()))}
   /* stall count floats over the marker's head */
