@@ -83,7 +83,7 @@ textarea{width:100%;min-height:64px;margin-top:8px;font-size:16px;-webkit-user-s
 </section>
 <script>
 {'use strict';
-const VERSION='v0.8.1'; // shown on the start page and the VR menu: change it with every release
+const VERSION='v0.8.2'; // shown on the start page and the VR menu: change it with every release
 /* ===== 1. ENGINE =====================================================
    Everything is in yards. x runs 0..40 across the field, y runs 0..110
    (goal lines at 20 and 90). The offense always attacks toward higher y.
@@ -121,7 +121,7 @@ const TUNE={
   swingGain:.9,              // raise it if your throws come up short, lower it if they sail
   swingLook:.14,            // the fastest moment in this many seconds before you let go is the throw
   swingAim:.06,             // the direction you are swinging over this many seconds before you let go is the aim
-  foreOut:.17,              // forehand: the disc's centre is this far out of the top of the controller (m)
+  foreOut:.12,              // forehand: the disc's centre is this far out of the top of the controller (m)
   lever:.1,                 // the disc's centre is this far past your hand, so a wrist snap counts (m)
   curve:.3,                 // how much a tilted disc bends
   layouts:.3,               // how often a throw gets a gratuitous layout, when they're on
@@ -588,12 +588,20 @@ function pracPanel(g,ft){const P=F.prac,c=P.cal,q=P.log[0],side=(v,u)=>Math.abs(
   ft(32);g.fillStyle='#ffd866';g.fillText(c?'A or X: take back the last throw     B or Y: stop':`A or X: calibrate     B or Y: menu${armFit?'     Left grip: clear calibration':''}`,44,660)}
 
 /* ---- sound ---- */
-let au=null;function ac(){try{au=au||new(window.AudioContext||window.webkitAudioContext)();au.resume()}catch{}}
-/* a crowd: hiss shaped into voices that swell and fade, with a few whoops on top */
-function cheer(){const t=au.currentTime,L=4.6,b=au.createBuffer(1,au.sampleRate*L,au.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
-  const out=au.createGain();out.connect(au.destination);out.gain.setValueAtTime(.0001,t);out.gain.exponentialRampToValueAtTime(.5,t+.5);out.gain.setValueAtTime(.5,t+2.6);out.gain.exponentialRampToValueAtTime(.0001,t+L);
-  for(const[f,q,v]of[[650,1.2,.5],[1150,1.6,.4],[2500,1.5,.14]]){const n=au.createBufferSource(),p=au.createBiquadFilter(),g=au.createGain();n.buffer=b;p.type='bandpass';p.frequency.value=f;p.Q.value=q;g.gain.value=v;n.connect(p).connect(g).connect(out);n.start(t);n.stop(t+L)}
-  for(let k=0;k<9;k++){const s=t+.2+k*.33+Math.random()*.2,f=330+Math.random()*320,o=au.createOscillator(),g=au.createGain();o.type='triangle';o.frequency.setValueAtTime(f,s);o.frequency.exponentialRampToValueAtTime(f*1.7,s+.22);o.frequency.exponentialRampToValueAtTime(f*1.15,s+.55);g.gain.setValueAtTime(.0001,s);g.gain.exponentialRampToValueAtTime(.09,s+.1);g.gain.exponentialRampToValueAtTime(.0001,s+.55);o.connect(g).connect(out);o.start(s);o.stop(s+.6)}}
+let au=null;function ac(){try{au=au||new(window.AudioContext||window.webkitAudioContext)();au.resume();if(!crowd){crowd=0;mixCrowd().then(b=>crowd=b,()=>{})}}catch{}}
+/* a crowd made of separate voices, each a buzz shaped by a mouth ("yeah", "woo"), plus some clapping. Mixed once, ahead of time, so it costs nothing during play. */
+let crowd=null;
+async function mixCrowd(){const R=au.sampleRate,L=5,c=new OfflineAudioContext(1,R*L,R),rnd=(a,b)=>a+Math.random()*(b-a),out=c.createBiquadFilter();out.type='lowpass';out.frequency.value=4200;out.connect(c.destination);
+  for(let k=0;k<44;k++){const woo=k%3===0,s=k<16?rnd(.02,.3):rnd(.2,2.9),d=Math.min(rnd(.8,2),L-s-.1),f=k%2?rnd(230,400):rnd(125,210),o=c.createOscillator(),e=c.createGain(),v=c.createOscillator(),vg=c.createGain(),top=f*(woo?1.7:1.3);
+    o.type='sawtooth';o.frequency.setValueAtTime(f,s);o.frequency.exponentialRampToValueAtTime(top,s+d*.3);o.frequency.setValueAtTime(top,s+d*.55);o.frequency.exponentialRampToValueAtTime(f*.85,s+d);
+    v.frequency.value=rnd(4.5,7);vg.gain.value=f*.025;v.connect(vg).connect(o.frequency);
+    const g=rnd(.4,1);e.gain.setValueAtTime(.0001,s);e.gain.exponentialRampToValueAtTime(g,s+.09);e.gain.setValueAtTime(g,s+d*.55);e.gain.exponentialRampToValueAtTime(.0001,s+d);
+    const size=(k%2?1.15:1)*rnd(.93,1.07);for(const[a,z,q,m]of woo?[[330,420,5,1],[800,950,7,.35],[2300,2300,9,.08]]:[[480,760,5,1],[1800,1250,8,.5],[2600,2600,9,.18]]){const p=c.createBiquadFilter(),h=c.createGain();p.type='bandpass';p.Q.value=q;p.frequency.setValueAtTime(a*size,s);p.frequency.linearRampToValueAtTime(z*size,s+d*.35);h.gain.value=m;o.connect(p).connect(h).connect(e)}
+    e.connect(out);for(const n of[o,v]){n.start(s);n.stop(s+d)}}
+  const cb=c.createBuffer(1,R*L,R),x=cb.getChannelData(0);for(let k=0;k<9;k++){const step=rnd(.2,.27),w=rnd(.35,.7);for(let t=rnd(.3,.9);t<L-.8;t+=step*rnd(.93,1.07)){const i0=t*R|0,g=w*(t>3?(L-.8-t)/1.2:1);for(let i=0;i<R*.03;i++)x[i0+i]+=(Math.random()*2-1)*g*Math.exp(-i/R/.006)}}
+  const cs=c.createBufferSource(),cf=c.createBiquadFilter(),cg=c.createGain();cs.buffer=cb;cf.type='bandpass';cf.frequency.value=1300;cf.Q.value=1.3;cg.gain.value=.55;cs.connect(cf).connect(cg).connect(out);cs.start();
+  const b=await c.startRendering(),y=b.getChannelData(0);let m=0;for(const q of y)m=Math.max(m,Math.abs(q));for(let i=0;i<y.length;i++)y[i]*=.7/m;return b}
+function cheer(){if(!crowd)return;const n=au.createBufferSource();n.buffer=crowd;n.connect(au.destination);n.start()}
 function snd(k){if(!au)return;if(k==='cheer'){try{cheer()}catch{}return}try{const t=au.currentTime,o=au.createOscillator(),g=au.createGain(),[f,f2,d,v,ty]={tick:[660,660,.04,.03,'square'],throw:[300,900,.22,.07,'sine'],catch:[180,90,.12,.35,'triangle'],miss:[200,110,.35,.12,'sawtooth']}[k];
   o.type=ty;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(au.destination);o.start(t);o.stop(t+d)}catch{}}
 
@@ -858,6 +866,6 @@ if(!G){$('step').disabled=true;$('step').textContent='3D isn\u2019t available he
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&F.on&&!xr&&!F.paused&&F.mode!=='report')pauseF()});
 const fit=()=>{if(F.on)sizeFP();else sizeBoard();if(F.on&&F.mode==='report'&&!xr)drawReportCanvas()};new ResizeObserver(fit).observe(document.body);document.fonts?.ready.then(()=>{B.dirty=true});
 rescout();sizeBoard();panel();requestAnimationFrame(loop);
-window.FV={practice,fitArm,speedFor,get fit(){return armFit},B,F,TUNE,Rep,PRESETS,get grip(){return gripNow()},scoutSome,throwAt,enter,leave,newRep,play:P,get lib(){return lib}};
+window.FV={practice,fitArm,speedFor,get fit(){return armFit},B,F,TUNE,Rep,PRESETS,get grip(){return gripNow()},get crowd(){return crowd},scoutSome,throwAt,enter,leave,newRep,play:P,get lib(){return lib}};
 }
 </script></body></html>
