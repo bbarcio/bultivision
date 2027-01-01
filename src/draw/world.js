@@ -3,6 +3,7 @@ import {app} from '../app.js';
 import {pracField} from '../game/practice.js';
 import {F, frames, partyOn, thrower, throwerIndex} from '../game/state.js';
 import {angle, clamp, hyp} from '../rules/math.js';
+import {numbers} from '../rules/players.js';
 import {TUNE} from '../rules/settings.js';
 import {REACHED, dive, person} from './athlete.js';
 import {YD} from './gl.js';
@@ -56,7 +57,7 @@ function partyScene(dt) {
   p.who.forEach((i, k) => {
     const a = (k - (n - 1) / 2) * .44, R = 1.9 + (k % 2) * .55, t = Math.max(0, p.t - .4 - k * .09), left = Math.max(0, 8 - t * 5.5), d = R + left, x = c[0] + Math.sin(a) * d, z = c[1] - Math.cos(a) * d, arrived = !left, v = arrived ? 0 : 5.5;
     const up = arrived ? Math.abs(Math.sin(p.t * 5.2 + k * 1.3)) * .34 : 0, q = scene.Q.length, w = Math.sin(p.t * 9 + k) * .35;
-    person(i, x, z, -Math.sin(a) * v, Math.cos(a) * v, c, OFF, F.play.o[i].n, {dt: F.paused ? 0 : dt, t: p.t, tall: tallOf(i), reach: arrived ? [x + w, 4, z] : null});
+    person(i, x, z, -Math.sin(a) * v, Math.cos(a) * v, c, OFF, F.play.o[i].n, {dt: F.paused ? 0 : dt, t: p.t, tall: tallOf(numbers(F.play, i).tall), reach: arrived ? [x + w, 4, z] : null});
     if (up) { const u = scene.CAST[scene.CAST.length - 1].u; for (let j = 0; j < u.length; j += 4) if (u[j + 3]) u[j + 1] += up; for (let j = q + 60; j < scene.Q.length; j += 10) scene.Q[j + 1] += up }}); // the shadow stays on the ground
 }
 
@@ -88,7 +89,7 @@ const closeDisc = (x, z, {flying, disc}) => flying && !(F.run && F.run.hit != nu
 
 function drawCutter(i, now, time) {
   const {O, X, Z, at, disc, ti, grab} = now, k = i * 4, x = X(k), z = Z(k), isYou = i === F.seat || i === ti && F.seat == null;
-  if (!isYou) drawPlayer(i, now, {id: i, x, z, vx: at(k + 2), vz: -at(k + 3), look: [disc[0], disc[2]], kit: OFF, n: O[i].n}, {...time, ...pushing(k, now), tall: tallOf(i), reach: closeDisc(x, z, now)});
+  if (!isYou) drawPlayer(i, now, {id: i, x, z, vx: at(k + 2), vz: -at(k + 3), look: [disc[0], disc[2]], kit: OFF, n: O[i].n}, {...time, ...pushing(k, now), tall: tallOf(numbers(F.play, i).tall), reach: closeDisc(x, z, now)});
   const ringed = (F.rings || F.mode === 'replay') && openNow(i) && !(F.run && F.mode === 'report'), spot = grab && i === grab.who && grab.at || [x, z]; // open: a blue ring under them
   if (ringed && i !== F.seat) flatDisc(spot[0], spot[1], .75, [...BLUE, .95], 2, .02);
   if (F.hover && F.hover.i === i && F.mode === 'live') flatDisc(x, z, .95, [...YELLOW, .95], 2, .024);
@@ -99,7 +100,7 @@ function drawDefender(i, now, time) {
   const k = (N + i) * 4, shift = marking && F.seat == null && F.mk[Math.min(F.mk.length - 1, Math.round(F.t / TUNE.dt))] || null; // how far the marker has moved with you: right, upfield, hand height
   const x = X(k) + (shift ? shift[0] * YD : 0), z = Z(k) - (shift ? shift[1] * YD : 0), vx = at(k + 2), vz = -at(k + 3), cutter = [X(i * 4), Z(i * 4)];
   const look = marking ? (app.xr && F.body ? you() : [F.piv * .62, 0]) : hyp(vx, vz) > 1 ? cutter : [(cutter[0] + disc[0]) / 2, (cutter[1] + disc[2]) / 2];
-  const doing = marking ? {tall: 1, mark: hyp(x, z) < 2.4, arm: shift ? shift[2] * YD : 1} : {tall: tallOf(20 + i), reach: closeDisc(x, z, now), hips: a[K + 4 + i] + angle(b[K + 4 + i], a[K + 4 + i]) * u};
+  const doing = marking ? {tall: 1, mark: hyp(x, z) < 2.4, arm: shift ? shift[2] * YD : 1} : {tall: tallOf(numbers(F.play, i, true).tall), reach: closeDisc(x, z, now), hips: a[K + 4 + i] + angle(b[K + 4 + i], a[K + 4 + i]) * u};
   drawPlayer(N + i, now, {id: 20 + i, x, z, vx, vz, look, kit: DEF, n: O[i].n}, {...time, ...pushing(k, now), ...doing});
 }
 /* draws a player the way they are: catching, diving, or neither */

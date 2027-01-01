@@ -3,6 +3,7 @@
 import {ultraStar} from './flight.js';
 import {clamp, hyp, rng} from './math.js';
 import {footwork, move} from './movement.js';
+import {athlete, numbers} from './players.js';
 import {FIELD, TUNE} from './settings.js';
 
 export const openSide=p=>p.force==='flick'?1:p.force==='backhand'?-1:0; // which side the defense leaves open: 1 right, -1 left, 0 neither (straight up)
@@ -13,14 +14,14 @@ export class Rep{
   constructor(play,seed,init){
     this.play=play;this.t=0;this.i=0;this.frames=[];this.events=[];this.result=null;this.disc=null;
     const r=rng(seed||1);this.open=openSide(play);
-    this.o=play.o.map(q=>({n:q.n,role:q.role,x:q.x,y:q.y,vx:0,vy:0,hx:q.x,hy:q.y,st:'hold',t0:0,gx:0,gy:0,fx:0,fy:0,alt:false,done:!q.cut,want:-1}));
+    this.o=play.o.map((q,i)=>({who:athlete(numbers(play,i)),n:q.n,role:q.role,x:q.x,y:q.y,vx:0,vy:0,hx:q.x,hy:q.y,st:'hold',t0:0,gx:0,gy:0,fx:0,fy:0,alt:false,done:!q.cut,want:-1}));
     this.T=this.o.findIndex(q=>q.role==='T');
     /* stack order, front to back, for your rotation rule */
     this.slots=this.o.map((q,i)=>i).filter(i=>this.o[i].role==='S').sort((a,b)=>this.o[a].y-this.o[b].y);
     this.slotPos=this.slots.map(i=>[this.o[i].x,this.o[i].y]);
     this.d=play.o.map((q,i)=>{
       const s=q.def||play.stance, st=s==='mixed'?(r()<(this.open?.5:.85)?'under':'deep'):s; // straight up: the marker guards the deep throw, so they mostly play under
-      const D={x:q.x,y:q.y,vx:0,vy:0,st,react:Math.round(play.react/1000*(.85+r()*.35)/TUNE.dt),cush:play.cushion*(.8+r()*.45),sway:r()*6.3};
+      const D={who:athlete(numbers(play,i,true)),x:q.x,y:q.y,vx:0,vy:0,st,react:Math.round(play.react/1000*(.85+r()*.35)/TUNE.dt),cush:play.cushion*(.8+r()*.45),sway:r()*6.3};
       const g=this.guard(i,D,q.x,q.y,0,0);D.x=g[0];D.y=g[1];D.hips=Math.atan2(q.x-D.x,q.y-D.y);D.run=false;return D});
     /* carrying on after a catch: everyone starts where they are, at the speed they had */
     if(init){init.o.forEach((q,i)=>Object.assign(this.o[i],i===this.T?{vx:0,vy:0}:q));init.d.forEach((q,i)=>Object.assign(this.d[i],q))}
@@ -104,11 +105,11 @@ export class Rep{
     if(u>1){const s=(u-1)*D.T,k=Math.PI*D.bend/L,m=hyp(1,k);x+=((D.ex-D.sx)/L-nx*k)/m*6*s;y+=((D.ey-D.sy)/L-ny*k)/m*6*s;h=Math.max(.03,eh-1.9*s)}return[x,y,h]}
   /* first point on the disc's path this player can get to (rechecked every 6 frames) */
   meet(p,reach){if(p.mi===undefined||this.i-p.mi>=6){p.mi=this.i;p.mp=this.meetNow(p,reach)}return p.mp}
-  meetNow(p,reach){const D=this.disc,e=this.t-D.t0;if(hyp(D.ex-p.x,D.ey-p.y)>D.len+12)return null;for(let s=Math.max(e,.05);s<=D.T+.3;s+=.08){const q=this.path(s/D.T);if(q[2]>TUNE.jump)continue;
+  meetNow(p,reach){const D=this.disc,e=this.t-D.t0;if(hyp(D.ex-p.x,D.ey-p.y)>D.len+12)return null;for(let s=Math.max(e,.05);s<=D.T+.3;s+=.08){const q=this.path(s/D.T);if(q[2]>TUNE.jump+p.who.high)continue;
       if(this.inTime(p,q,reach,s-e))return q}return null}
   /* can this player get a hand to that spot within that many seconds, from the way they're moving now? */
-  inTime(p,to,reach,time){const dx=to[0]-p.x,dy=to[1]-p.y,d=hyp(dx,dy),along=d>.01?(p.vx*dx+p.vy*dy)/d:0;
-    return Math.max(0,d-reach*.7)/TUNE.top+(TUNE.top-clamp(along,-7,7))/TUNE.accel*.42*Math.min(1,d/3)<=time+.02}
+  inTime(p,to,reach,time){const dx=to[0]-p.x,dy=to[1]-p.y,d=hyp(dx,dy),along=d>.01?(p.vx*dx+p.vy*dy)/d:0,top=TUNE.top*p.who.fast;
+    return Math.max(0,d-reach*.7)/top+(top-clamp(along,-top,top))/(TUNE.accel*p.who.quick)*.42*Math.min(1,d/3)<=time+.02}
   aim(th){const T=this.o[this.T];let ex,ey,to=th.i;
     if(th.i!=null){const q=this.o[th.i];ex=q.x;ey=q.y;for(let k=0;k<6;k++){const s=hyp(ex-T.x,ey-T.y)/TUNE.discSpeed;ex=q.x+q.vx*s;ey=q.y+q.vy*s}}
     else{ex=th.x;ey=th.y;let best=1e9;this.o.forEach((q,i)=>{if(i===this.T)return;const s=hyp(ex-q.x-q.vx*.5,ey-q.y-q.vy*.5);if(s<best){best=s;to=i}})}
@@ -122,8 +123,8 @@ export class Rep{
     const[y,x]=pts[k],L=hyp(x,y)||.1;return{S,L,T:Math.max(.2,k*TUNE.dt),pts,side:x,dx:(sw.dx*y+sw.dy*x)/L,dy:(sw.dy*y-sw.dx*x)/L}}
   /* who goes for it: whoever can get to it and would have it pass closest if they kept running. Where it would land doesn't matter:
      a hard throw just behind a cutter is still theirs. Someone who isn't cutting leaves it to a cutter who is about as close. */
-  chaser(){const D=this.disc,spots=[];for(let s=.05;s<=D.T+.3;s+=.08){const q=this.path(s/D.T);if(q[2]<=TUNE.jump)spots.push([q[0],q[1],s])}
-    const near=q=>Math.min(...spots.map(([x,y,s])=>{const on=Math.min(s,TUNE.carry);return hyp(x-q.x-q.vx*on,y-q.y-q.vy*on)}))+(q.st==='go'||q.st==='fake'?0:TUNE.leaveIt);let to=null,b=1e9;
+  chaser(){const D=this.disc,spots=[];for(let s=.05;s<=D.T+.3;s+=.08){const q=this.path(s/D.T);spots.push([q[0],q[1],s,q[2]])}
+    const near=q=>Math.min(99,...spots.filter(p=>p[3]<=TUNE.jump+q.who.high).map(([x,y,s])=>{const on=Math.min(s,TUNE.carry);return hyp(x-q.x-q.vx*on,y-q.y-q.vy*on)}))+(q.st==='go'||q.st==='fake'?0:TUNE.leaveIt);let to=null,b=1e9;
     this.o.forEach((q,i)=>{if(i===this.T)return;const c=near(q)+(this.meetNow(q,TUNE.reachO)?0:100);if(c<b){b=c;to=i}});return to}
   throwIt(th){
     const T=this.o[this.T],M=this.d[this.T],rh=th.rh??1.1,arm=th.arm??1.1,sw=th.sw,fl=sw&&this.flight(sw,rh),a=sw?{ex:T.x+th.rx+fl.dx*fl.L,ey:T.y+th.ry+fl.dy*fl.L,to:null}:this.aim(th);let best=null;if(th.mx)M.x+=th.mx;if(th.my)M.y+=th.my;
@@ -150,10 +151,11 @@ export class Rep{
     const D=this.disc;
     if(D){const e=this.t-D.t0,p=this.path(e/D.T);D.x=p[0];D.y=p[1];D.h=p[2];
       if(D.blocked&&e>.09){const M=this.d[this.T];D.x=M.x;D.y=M.y;this.record();this.end('block',this.T);return false}
-      if(D.h<TUNE.jump&&e>.12){let who=null,bd=9;
-        this.o.forEach((q,i)=>{if(i===this.T)return;const d=hyp(q.x-D.x,q.y-D.y);if(d<TUNE.reachO&&d<bd){bd=d;who=['catch',i]}});
-        this.d.forEach((q,i)=>{if(i===this.T)return;const d=hyp(q.x-D.x,q.y-D.y),chase=(q.vx*(D.ex-D.sx)+q.vy*(D.ey-D.sy))/D.len>3; // running with his back to the disc
-          if(d<(chase?.45:TUNE.reachD)&&(!chase||D.h<2.1)&&d<bd-.02){bd=d;who=['dblock',i]}});
+      if(e>.12){const over=q=>D.h>=TUNE.jump+q.who.high; // too high for them
+        let who=null,bd=9;
+        this.o.forEach((q,i)=>{if(i===this.T||over(q))return;const d=hyp(q.x-D.x,q.y-D.y);if(d<TUNE.reachO&&d<bd){bd=d;who=['catch',i]}});
+        this.d.forEach((q,i)=>{if(i===this.T||over(q))return;const d=hyp(q.x-D.x,q.y-D.y),chase=(q.vx*(D.ex-D.sx)+q.vy*(D.ey-D.sy))/D.len>3; // running with his back to the disc
+          if(d<(chase?.45:TUNE.reachD)&&(!chase||D.h<2.1+q.who.high)&&d<bd-.02){bd=d;who=['dblock',i]}});
         if(who){this.record();const out=who[0]==='catch'&&(D.x<0||D.x>FIELD.w||D.y>FIELD.len);this.end(out?'out':who[0],who[1]);return false}}
       if(D.h<=.05){this.record();this.end('drop',D.to);return false}
     }else if(this.count>=TUNE.stall){this.record();this.end('stall',this.T);return false}

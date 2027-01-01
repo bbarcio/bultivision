@@ -16,7 +16,7 @@ export function carryOn(tpl,play,rep){
   let best=1e9,pick=null;const rest=[...free],spots=cut.concat(tpl.o.filter(q=>q.role==='T')).slice(0,rest.length);
   (function go(k,left,c,a){if(c>=best)return;if(k===rest.length){best=c;pick=a;return}left.forEach((S,m)=>go(k+1,left.filter((_,z)=>z!==m),c+near(rest[k],spot(S))**2,[...a,S]))})(0,spots,0,[]);
   pick.forEach((S,k)=>to.set(S,rest[k]));
-  const o=play.o.map(q=>({n:q.n,def:q.def,role:'C',x:q.x,y:q.y}));o[i].role='T';o[i].x=X;o[i].y=Y;
+  const o=play.o.map(q=>({n:q.n,def:q.def,able:q.able,ableD:q.ableD,role:'C',x:q.x,y:q.y}));o[i].role='T';o[i].x=X;o[i].y=Y;
   for(const[q,k]of to){const s=spot(q),r=o[k];r.role=q.role==='T'?'C':q.role;r.x=s.x;r.y=s.y;
     if(q.cut){const w={...q.cut.when},src=w.n!=null&&[...to].find(([p])=>p.n===w.n);if(w.n!=null)if(src)w.n=play.o[src[1]].n;else{w.k='start';delete w.n}
       r.cut={to:s.f(q.cut.to),alt:s.f(q.cut.alt),fake:s.f(q.cut.fake),when:w}}}

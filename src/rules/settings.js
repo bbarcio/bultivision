@@ -2,7 +2,7 @@
    (goal lines at 20 and 90). The offense always attacks toward higher y. */
 export const TUNE={
   dt:1/60,
-  top:7.0,          // top speed, cutters AND defenders (yd/s)
+  top:7.0,          // top speed of an average player, cutters AND defenders (yd/s). players.js says who is faster, quicker or jumps higher
   jog:4.6,          // holding or shuffling in the stack
   accel:7.5,        // speeding up (yd/s2)
   brake:12,         // planting and stopping

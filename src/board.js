@@ -4,11 +4,12 @@ import {P, copyOf, keep, save, saved, thr, validPlay} from './library.js';
 import {$} from './page.js';
 import {PRESETS} from './plays.js';
 import {clamp, hyp} from './rules/math.js';
+import {RANGE, code, numbers, usual} from './rules/players.js';
 import {Rep, openSide} from './rules/rep.js';
 import {scout} from './rules/scout.js';
 import {TUNE} from './rules/settings.js';
 
-export const B={sel:7,t:0,on:false,rings:true,seed:3,sc:null,drag:null,s:10,ox:0,oy:0,y0:26,dirty:true};
+export const B={sel:7,t:0,on:false,rings:true,seed:3,sc:null,drag:null,side:[],s:10,ox:0,oy:0,y0:26,dirty:true};
 const bc=$('b'),bx=bc.getContext('2d');
 const scr=(x,y)=>[B.ox+x*B.s,B.oy-(y-B.y0)*B.s], unscr=(X,Y)=>[(X-B.ox)/B.s,(B.oy-Y)/B.s+B.y0];
 export function rescout(){B.sc=scout(P(),B.seed)}
@@ -40,6 +41,12 @@ export function drawBoard(){
     bx.fillStyle=q.role==='T'?CH:'#173f2a';bx.strokeStyle=q.n===B.sel&&edit?SU:CH;bx.lineWidth=2.5;bx.beginPath();bx.arc(p[0],p[1],R,0,7);bx.fill();bx.stroke();
     bx.fillStyle=q.role==='T'?'#12301f':CH;bx.fillText(q.n,p[0],p[1]+1);
     if(q.role==='T'){bx.fillStyle=CY;bx.beginPath();bx.arc(p[0]+R*1.05,p[1]-R*.75,R*.42,0,7);bx.fill()}});
+  /* height, speed, quickness and jump: a player's code goes on the side away from their defender, and the defender's on the other side */
+  bx.font=`600 ${Math.round(clamp(R*1.1,13,16))}px "Barlow Semi Condensed",sans-serif`;bx.lineJoin='round';
+  const used=[],tag=(t,x,y,c,left)=>{const m=x+(left?-15:15);for(let n=0;n<4;n++){const o=used.find(o=>Math.abs(o[0]-m)<30&&Math.abs(o[1]-y)<13);if(!o)break;y=o[1]+13}used.push([m,y]); // never on top of another code
+    bx.textAlign=left?'right':'left';bx.strokeStyle='#17402ad0';bx.lineWidth=4;bx.strokeText(t,x,y);bx.fillStyle=c;bx.fillText(t,x,y)};
+  for(let i=0;i<N;i++){const k=(N+i)*4,p=scr(fr[i*4],fr[i*4+1]),d=scr(fr[k],fr[k+1]),off=fr[k]-fr[i*4];if(!B.side[i]||Math.abs(off)>.4)B.side[i]=off<0?-1:1; // stays put when they're almost level
+    const s=B.side[i];tag(code(numbers(pl,i)),p[0]-s*(R+9),p[1]+1,CH,s>0);tag(code(numbers(pl,i,true)),s>0?Math.max(d[0]+R*.5+6,p[0]+R+9):Math.min(d[0]-R*.5-6,p[0]-R-9),d[1]+1,CO,s<0)}
   if(edit){const q=pl.o.find(q=>q.n===B.sel);if(q)handles(q).forEach(h=>{const p=scr(...h.p);bx.fillStyle='#173f2a';bx.strokeStyle=SU;bx.lineWidth=3;bx.beginPath();bx.arc(p[0],p[1],10,0,7);bx.fill();bx.stroke();
     bx.fillStyle=SU;bx.font='600 15px "Barlow Semi Condensed",sans-serif';const right=p[0]<B.w-90;bx.textAlign=right?'left':'right';bx.fillText(h.l,p[0]+(right?16:-16),p[1])})}
 }
@@ -62,7 +69,17 @@ const drop=()=>{const g=B.drag;B.drag=null;if(g&&g.moved){frameY();changed()}};
 bc.addEventListener('pointerup',drop);
 bc.addEventListener('pointercancel',drop);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+/* what the digits mean: the player you tapped and their defender, or an average player if nobody is tapped */
+function legend(q){
+  const i=P().o.indexOf(q),row=(name,digits,cls)=>`<tr class="${cls}"><td>${name}</td>${[...digits].map(v=>`<td>${v}</td>`).join('')}</tr>`;
+  $('legend').innerHTML=`<table><tr><th>Numbers</th><th>Height</th><th>Speed</th><th>Quick</th><th>Jump</th></tr>${q?row('#'+q.n,code(numbers(P(),i)),'')+row('Defender',code(numbers(P(),i,true)),'d'):row('Average','5555','')}</table><p>1 is lowest, 5 average, 9 highest. White is offense, red is defense.${q?'':' Tap a player to see theirs.'}</p>`}
 const ROLE={T:'thrower',D:'dump',S:'stack cutter',C:'cutter'};
+/* sliders for a player's numbers, or their defender's. They start at the usual ones, which are a little different for everyone */
+const ABLE=[['tall','Height'],['fast','Speed'],['quick','Quickness'],['spring','Jump']],feet=v=>Math.floor(v/12)+"'"+v%12+'"',show=(k,v)=>k==='tall'?feet(v):v;let whose='able';
+const abilities=q=>{const n=numbers(P(),P().o.indexOf(q),whose==='ableD'),b=(v,l)=>`<button data-v="${v}" aria-pressed="${whose===v}">${l}</button>`;
+  return`<div class="f"><span>Set for</span><div class="seg" id="whose">${b('able','#'+q.n)}${b('ableD','Their defender')}</div></div>`+
+    ABLE.map(([k,l])=>{const[lo,hi]=RANGE[k];return`<div class="f"><span>${l} <b id="v-${k}">${show(k,n[k])}</b></span><div class="sl"><small>${show(k,lo)}</small><input type="range" id="able-${k}" min="${lo}" max="${hi}" step="1" value="${n[k]}" aria-label="${l}"><small>${show(k,hi)}</small></div></div>`}).join('')+
+    `<div class="row"><button id="usual"${q[whose]?'':' disabled'}>Back to usual</button></div>`};
 export function panel(){
   const p=P(),edit=B.t===0&&!B.on;
   $('which').innerHTML=saved.lib.map((q,i)=>`<option value="${i}"${i===saved.cur?' selected':''}>${esc(q.name)}</option>`).join('');
@@ -72,20 +89,26 @@ export function panel(){
   if(document.activeElement!==$('name'))$('name').value=p.name;$('del').textContent=PRESETS.some(q=>q.id===p.id)?'Reset':'Delete';$('undo').disabled=!saved.undo.length;
   $('play').textContent=B.on?'Pause':'Run';$('scrub').value=B.t;$('clock').textContent=B.t.toFixed(1)+' s';
   $('tip').textContent=edit?'Tap a player, then drag them or their arrows':B.rings?'Ringed = open right now':'';
-  const q=p.o.find(q=>q.n===B.sel),s=$('sel');s.hidden=!q;if(!q)return;
+  const q=p.o.find(q=>q.n===B.sel),s=$('sel');legend(q);s.hidden=!q;if(!q)return;
   const c=q.cut,others=p.o.filter(o=>o.cut&&o.n!==q.n),w=c&&c.when,val=w?(w.k==='stall'?'stall:'+w.s:w.k==='start'?'start':w.k+':'+w.n):'';
   const opt=(v,l)=>`<option value="${v}"${v===val?' selected':''}>${l}</option>`;
-  s.innerHTML=`<h2>#${q.n}, ${ROLE[q.role]}</h2>`+(q.role==='T'?'<p>That\u2019s you. Drag to move the whole play, for example to a sideline.</p>':
+  s.innerHTML=`<h2>#${q.n}, ${ROLE[q.role]}</h2>`+(q.role==='T'?'<p>That\u2019s you. Drag to move the whole play, for example to a sideline.</p>'+abilities(q):
    `<div class="f"><span>Goes</span><select id="when" aria-label="When this player cuts">${opt('none','Never, holds position')}${opt('start','At the start')}${others.map(o=>opt('break:'+o.n,`When #${o.n} plants and goes`)+opt('clear:'+o.n,`When #${o.n} clears`)).join('')}${[2,3,4,5,6,7,8].map(n=>opt('stall:'+n,'At stall '+n)).join('')}</select></div>`+
    (c?`<div class="f"><span>Cut</span><div class="seg" id="kind"><button data-v="plain" aria-pressed="${!c.fake&&!c.alt}">Straight</button><button data-v="fake" aria-pressed="${!!c.fake&&!c.alt}">Fake first</button><button data-v="alt" aria-pressed="${!!c.alt}">Read</button></div></div>${c.alt?'<p>Takes the first choice, or the other one if the defender is sitting on it. Fakes one, goes the other.</p>':''}`:'')+
-   `<div class="f"><span>Defender</span><div class="seg" id="def"><button data-v="" aria-pressed="${!q.def}">Team</button><button data-v="under" aria-pressed="${q.def==='under'}">Under</button><button data-v="deep" aria-pressed="${q.def==='deep'}">Deep</button></div></div>
+   `<div class="f"><span>Defender</span><div class="seg" id="def"><button data-v="" aria-pressed="${!q.def}">Team</button><button data-v="under" aria-pressed="${q.def==='under'}">Under</button><button data-v="deep" aria-pressed="${q.def==='deep'}">Deep</button></div></div>${abilities(q)}
    <div class="row"><button id="eyes">See it as #${q.n}</button><button id="eyesD">As their defender</button></div>`);
 }
+$('sel').addEventListener('input',e=>{const k=e.target.id.slice(5);if(RANGE[k])$('v-'+k).textContent=show(k,+e.target.value)}); // the number follows the slider
+$('sel').addEventListener('change',e=>{const k=e.target.id.slice(5);if(!RANGE[k])return; // and counts once you let go
+  keep();const q=P().o.find(q=>q.n===B.sel),a={...q[whose],[k]:+e.target.value};if(a[k]===usual(P().o.indexOf(q),whose==='ableD')[k])delete a[k];
+  if(Object.keys(a).length)q[whose]=a;else delete q[whose];changed();$('able-'+k).focus()});
 $('sel').addEventListener('change',e=>{if(e.target.id!=='when')return;keep();const q=P().o.find(q=>q.n===B.sel),[k,v]=e.target.value.split(':');
   if(k==='none')delete q.cut;else{if(!q.cut)q.cut={fake:null,to:[clamp(q.x+8*(openSide(P())||1),2,38),clamp(q.y-6,2,108)],alt:null};q.cut.when=k==='start'?{k}:k==='stall'?{k,s:+v}:{k,n:+v}}changed()});
 $('sel').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const q=P().o.find(q=>q.n===B.sel),i=P().o.indexOf(q);
   if(b.id==='eyes')return enter(i);if(b.id==='eyesD')return enter(i+P().o.length);
   const g=b.parentElement.id,v=b.dataset.v;if(g==='def'){keep();if(v)q.def=v;else delete q.def;changed()}
+  if(g==='whose'){whose=v;panel()}
+  if(b.id==='usual'){keep();delete q[whose];changed()}
   if(g==='kind'){keep();const c=q.cut;if(v!=='alt')c.alt=null;if(v==='plain')c.fake=null;const dx=c.to[0]-q.x,dy=c.to[1]-q.y,l=hyp(dx,dy)||1;
     if(v==='fake'&&!c.fake)c.fake=[clamp(q.x-dx/l*4,1,39),clamp(q.y-dy/l*4,1,109)];if(v==='alt')c.alt=[clamp(c.to[0],1,39),clamp(q.y+(dy>0?-9:17),1,109)];changed()}});
 for(const k of['force','stance','react'])$(k).onclick=e=>{const v=e.target.dataset.v;if(!v)return;keep();P()[k]=k==='react'?+v:v;changed()};

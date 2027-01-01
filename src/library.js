@@ -1,6 +1,7 @@
 /* Your plays and choices, saved in this browser. saved = all plays, which one is showing, undo, and two settings. */
 import {PRESETS} from './plays.js';
 import {clamp} from './rules/math.js';
+import {validAble} from './rules/players.js';
 
 export const  KEY='field-vision-1', copyOf=o=>JSON.parse(JSON.stringify(o));
 export const saved = {lib: PRESETS.map(copyOf), cur: 0, undo: [], after: 'go', layouts: true};
@@ -8,6 +9,7 @@ export const num=v=>typeof v==='number'&&isFinite(v);
 export function validPlay(p){const pt=a=>Array.isArray(a)&&a.length===2&&a.every(num);
   if(!p||!Array.isArray(p.o)||p.o.length<2||p.o.length>7||p.o.filter(q=>q&&q.role==='T').length!==1)return null;
   const ns=new Set();for(const q of p.o){if(!num(q.x)||!num(q.y)||!(q.n>=1&&q.n<=99)||ns.has(q.n)||!'TDSC'.includes(q.role))return null;ns.add(q.n);
+    for(const k of['able','ableD']){const a=validAble(q[k]);if(a)q[k]=a;else delete q[k]}
     if(q.role==='T')delete q.cut;
     if(q.cut){const c=q.cut;if(!pt(c.to)||(c.fake&&!pt(c.fake))||(c.alt&&!pt(c.alt))||!c.when||!['start','break','clear','stall'].includes(c.when.k))return null}}
   return{id:String(p.id||'my-'+Date.now()).slice(0,40),name:String(p.name||'My play').slice(0,40),force:['backhand','straight'].includes(p.force)?p.force:'flick',

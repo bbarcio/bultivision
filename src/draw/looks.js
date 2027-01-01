@@ -9,8 +9,8 @@ export const OFF={shirt:[.95,.94,.88],short:[.10,.27,.24],num:[.08,.25,.22]},DEF
    and the graphics chip bends the skin over them. Stiff parts (chest, head, feet, hands) get three directions and a center. Bending parts (legs, arms,
    sleeves, ponytail, neck) get three joints and which way is front. */
 export const PARTS=14,CHEST=0,HEAD=1,FOOT=2,HAND=4,LEG=6,ARM_=8,SLEEVE=10,TAIL=12,NECK=13,SKIN_M=0,CLOTH=1,HAIR_M=2;
-/* inches tall, 5'8" to 6'3", most near the middle. The body is modeled at 70.2 */
-export const TALL=[70,68.5,73,69.5,71,71,75],tallOf=id=>TALL[(id<20?id:id+3)%7]/70.2;
+/* how much taller or shorter than the body as modeled, which is 70.2 inches */
+export const tallOf=inches=>inches/70.2;
 /* the head, chin to crown: height, half-width, how far forward, half-depth */
 const SKULL=[[-.120,.018,.050,.018],[-.108,.040,.040,.042],[-.085,.056,.022,.068],[-.045,.068,.008,.088],[0,.074,0,.096],[.040,.076,-.004,.099],[.078,.067,-.007,.088],[.104,.046,-.008,.060],[.119,.012,-.008,.014]];
 const skullAt=y=>{let j=1;while(j<SKULL.length-1&&y>SKULL[j][0])j++;const a=SKULL[j-1],b=SKULL[j],u=clamp((y-a[0])/(b[0]-a[0]),0,1);return a.map((v,i)=>v+(b[i]-v)*u)};
