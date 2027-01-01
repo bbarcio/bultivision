@@ -10,6 +10,7 @@ import {V3, smooth} from './vectors.js';
    o says what they are doing:
      dt, t = time; tall = 1 is 5'10"; acc, go = how hard they push, and where they are about to go
      hips = which way a defender's hips face; mark, arm = they are the marker, hands this high
+     ready = 0 to 1, in the play and set to move: standing still, they wait in a crouch on their toes
      reach = a spot their hands go to; dive = 0 to 1, how far into a dive
      grab = making the catch: {p: where it's caught, m: 0 to 1 as it arrives, hang: 1 in the air to 0 landed}; hands = filled in with where their hands end up */
 export function person(id, x, z, vx, vz, look, kit, number, o) {
@@ -44,12 +45,15 @@ function backToTheirHeight(o, [x, z], tall) {
 function stance(id, x, z, v, look, o) {
   const speed = hyp(...v), run = clamp(speed / 6, 0, 1), {ahead, aside} = turnHips(id, x, z, v, speed, run, look, o);
   const a = scene.yaws[id], ph = scene.phases[id], f = [Math.sin(a), 0, -Math.cos(a)], r = [Math.cos(a), 0, Math.sin(a)];
-  const lean = run * .22 * Math.max(.5, ahead) + (o.mark ? .12 : 0), tilt = leanIntoCuts(id, o), push = hyp(...tilt), sink = clamp((push - .1) * .5, 0, .14);
-  let dip = sink + (o.mark ? markPose(o.arm).dip : .02 + run * .05 + Math.abs(Math.sin(ph)) * run * .05), bend = 0, air = 0;
-  if (o.grab) { const step = stepToDisc(o.grab, x, z, f, lean, dip); ({x, z, bend, air} = step); dip += step.crouch }
+  const lean = run * .22 * Math.max(.5, ahead) + (o.mark ? .12 : 0), tilt = leanIntoCuts(id, o), crouch = crouching(speed, o), push = hyp(...tilt), sink = clamp((push - .1) * .5, 0, .14);
+  let dip = sink + (o.mark ? markPose(o.arm).dip : .02 + run * .05 + Math.abs(Math.sin(ph)) * run * .05) + .15 * crouch, bend = .16 * crouch, air = 0;
+  if (o.grab) { const step = stepToDisc(o.grab, x, z, f, lean, dip); ({x, z, air} = step); dip += step.low; bend += step.bend }
   const hip = .96 - dip, at = (F_, R_, U) => [x + f[0] * F_ + r[0] * R_ + tilt[0] * (U - .6), U + air, z + f[2] * F_ + r[2] * R_ + tilt[1] * (U - .6)];
-  return {x, z, f, r, at, run, ph, aside, push, hip, sh: hip + .50, chestF: lean * .55 + bend, squat: o.mark || bend > .05};
+  return {x, z, f, r, at, run, ph, aside, push, crouch, hip, sh: hip + .50, chestF: lean * .55 + bend, squat: o.mark || o.grab && bend > .05};
 }
+
+/* How far down they are in an athletic stance, 0 to 1. It fades as they start to run. */
+const crouching = (speed, o) => o.mark || o.dive ? 0 : (o.ready || 0) * (1 - smooth(clamp(speed / 3, 0, 1))) * (o.grab ? 1 - o.grab.m : 1);
 
 /* Turns them the way they run, or toward what they watch, and moves their stride along.
    Backpedaling: ahead is -1. Shuffling: aside is how hard, and which way. */
@@ -78,7 +82,7 @@ function stepToDisc(grab, x, z, f, lean, dip) {
   grab.rise = Math.max(0, h - v - shoulder);
   const chest = lean * .55 + low * .5, X = grab.p[0] - x - f[0] * chest, Z = grab.p[2] - z - f[2] * chest, l = hyp(X, Z), k = l > w ? (1 - w / l) * grab.m * grab.m * (3 - 2 * grab.m) : 0;
   x += X * k; z += Z * k; grab.at = [x, z];
-  return {x, z, crouch: low * grab.m, bend: low * .5 * grab.m, air: grab.rise * grab.m * (2 - grab.m) * grab.hang};
+  return {x, z, low: low * grab.m, bend: low * .5 * grab.m, air: grab.rise * grab.m * (2 - grab.m) * grab.hang};
 }
 
 /* One leg: hip, knee, ankle. side = -1 left, 1 right */
@@ -90,7 +94,8 @@ function leg(side, B, o) {
   if (B.squat) { // bent knees
     const v = (hip - .07) / 2, fw = Math.sqrt(Math.max(.004, .45 * .45 - v * v));
     return [H, at(fw, side * .24, hip - v), at(.02, side * .27, .07), side]}
-  if (B.push > .02 || sideways > .02) keepLegLength(H, K, A, B.f, Math.min(1, Math.max(B.push / .1, sideways * 4)));
+  if (B.crouch) at(.10, side * .21, .10).forEach((v, i) => A[i] += (v - A[i]) * B.crouch); // feet apart, hips back, heels up
+  if (B.crouch || B.push > .02 || sideways > .02) keepLegLength(H, K, A, B.f, Math.min(1, Math.max(B.push / .1, sideways * 4, B.crouch)));
   return [H, K, A, side];
 }
 /* A leg keeps its length however far the foot goes out, and the knee takes up the sink. m = how much of that to apply */
@@ -103,12 +108,13 @@ function keepLegLength(H, K, A, f, m) {
 
 /* Each kind of arm gives back [elbow, hand] for the shoulder S. */
 function armSwing(side, {ph, run}) { const w = Math.sin(ph + (side > 0 ? Math.PI : 0)) * run; return {w, b: .35 + run * 1.15} }
-function runningHand(side, B) { const {w, b} = armSwing(side, B); return B.at(B.chestF + Math.sin(w * .8) * .28 + Math.sin(b + w * .4) * .25, side * .23, B.sh - .27 - Math.cos(b + w * .4) * .25) }
+const readyArm = (spot, ready, {crouch}) => crouch ? spot.map((v, i) => v + (ready[i] - v) * crouch) : spot; // waiting: elbows bent, hands out in front
+function runningHand(side, B) { const {w, b} = armSwing(side, B); return readyArm(B.at(B.chestF + Math.sin(w * .8) * .28 + Math.sin(b + w * .4) * .25, side * .23, B.sh - .27 - Math.cos(b + w * .4) * .25), B.at(B.chestF + .19, side * .21, B.sh - .37), B) }
 const slack = (S, hand) => .5 * Math.sqrt(Math.max(0, .34 - hyp(...V3(hand, S)) ** 2)); // how far the elbow bows out when the arm isn't straight
 
 function runningArm(side, S, B) {
   const {w} = armSwing(side, B);
-  return [B.at(B.chestF + Math.sin(w * .8) * .28 - .03, side * .27, B.sh - .27 + Math.abs(w) * .03), runningHand(side, B)];
+  return [readyArm(B.at(B.chestF + Math.sin(w * .8) * .28 - .03, side * .27, B.sh - .27 + Math.abs(w) * .03), B.at(B.chestF - .03, side * .31, B.sh - .26), B), runningHand(side, B)];
 }
 function markingArm(side, S, {at, chestF, sh}, o) {
   const w = Math.sin(o.t * 3.1 + side) * .03, up = clamp(o.arm - sh + w, -.52, .52), out = Math.sqrt(.60 * .60 - up * up);

@@ -13,3 +13,13 @@ test('legs keep their length and nobody jerks, whatever they do',async t=>{
     return{shortest,longest,jump,bad,lean:Math.atan(lean)*57.3}});
   assert.equal(r.bad,0);assert.ok(r.shortest>.34&&r.longest<.56,`legs from ${r.shortest.toFixed(2)} to ${r.longest.toFixed(2)} m`);assert.ok(r.jump<.2,`a foot jumped ${r.jump.toFixed(2)} m from the hip in one picture`);assert.ok(r.lean>5&&r.lean<26,`leans ${r.lean.toFixed(0)} degrees`);
 });
+test('players wait for the play in an athletic stance, and run out of it',async t=>{
+  const g=await open(t,{size:[240,160],seed:5});
+  const r=await g.page.evaluate(async()=>{const{scene}=await import('./src/draw/scene.js'),{person}=await import('./src/draw/athlete.js'),{OFF}=await import('./src/draw/looks.js');
+    /* how far the knee is from straight (degrees), how far apart the feet are, and whether the heels are up */
+    const pose=(ready,speed)=>{scene.CAST=[];scene.Q=[];person(2,0,0,0,-speed,[0,-50],OFF,3,{dt:0,t:0,ready});const u=scene.CAST[0].u,p=k=>[0,1,2].map(i=>u[k+i]),[H,K,A]=[6*16,6*16+4,6*16+8].map(p),R=p(7*16+8),d=(a,b)=>a.map((v,i)=>v-b[i]),l=a=>Math.hypot(...a),a=d(K,H),b=d(A,K);
+      return{knee:Math.acos((a[0]*b[0]+a[1]*b[1]+a[2]*b[2])/l(a)/l(b))*57.3,feet:Math.abs(A[0]-R[0]),hip:H[1]}};
+    return{ready:pose(1,0),relaxed:pose(0,0),running:pose(1,5),runningOnly:pose(0,5)}});
+  assert.ok(r.ready.knee>40&&r.ready.knee<90,`knees bent ${r.ready.knee.toFixed(0)} degrees`);assert.ok(r.ready.feet>.35,`feet ${r.ready.feet.toFixed(2)} m apart`);assert.ok(r.ready.hip<r.relaxed.hip-.1,'hips drop');
+  assert.deepEqual(r.running,r.runningOnly,'the stance is gone at a run');
+});

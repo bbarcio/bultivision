@@ -69,6 +69,6 @@ export function shape(id,kit,near){
   const lip=[sk[0]*.80,sk[1]*.58,sk[2]*.55],brow=blend(hr,[.1,.07,.05],.3);
   skin(HEAD,0,[[.018,.007,.004],[-.005,.010,.011],[-.022,.0145,.017],[-.032,.012,.010],[-.036,.004,.003]].map(([y,w,h])=>hoop([0,y,.0905],w,h,sk,y,{n:near?10:6})));
   for(const s of[-1,1]){egg(HEAD,[s*.077*hs,-.006,-.004],[.008,.029,.018],sk);if(near){egg(HEAD,[s*.029,.016,.0785],[.0125,.0075,.0125],[.94,.94,.92]);egg(HEAD,[s*.029,.016,.0882],[.0056,.0056,.0044],[.13,.09,.06])}else egg(HEAD,[s*.029,.016,.084],[.009,.006,.008],[.20,.15,.12]);tube(HEAD,[s*.016,.033,.0925],[s*.046,.034,.0785],.0038,brow)}
-  egg(HEAD,[0,-.062,.0800],[.021,.0058,.0130],lip);
+  const[,jaw,deep]=Hd(-.062);egg(HEAD,[0,-.062*hs,jaw+deep-.009],[.021,.0058,.0130],lip); // on the front of this face, so nobody's mouth ends up under the skin
   if(!her&&id%3===0)skin(HEAD,HAIR_M,[[-.123,.022,.050,.022],[-.108,.043,.040,.045],[-.085,.059,.022,.0705],[-.070,.064,.015,.0770],[-.066,.060,.014,.070]].map(([y,w,q,b])=>hoop([0,y,q],w,b,blend(sk,hr,.55),y,{n:N+4,sq:2.15})));
   return{V:new Float32Array(V),I:new Uint16Array(I)}}

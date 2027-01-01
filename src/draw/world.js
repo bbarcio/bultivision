@@ -28,7 +28,7 @@ export function world(dt) {
   if (partyOn()) { partyScene(dt); return cones(now.T) }
   now.dive = diveNow(now, dt);
   now.grab = grabNow(now, dt);
-  const live = F.mode !== 'report' && !F.paused && F.mode !== 'ready', time = {dt: live ? dt * F.slow : F.moved || 0, t: F.t};
+  const live = F.mode !== 'report' && !F.paused && F.mode !== 'ready', time = {dt: live ? dt * F.slow : F.moved || 0, t: F.t, ready: clamp(1 - now.since / .6, 0, 1)}; // everyone stays ready to go until the throw is decided
   for (let i = 0; i < now.N; i++) { drawCutter(i, now, time); drawDefender(i, now, time) }
   if (F.mode === 'replay' && F.seat == null) replayNumbers(now);
   if (F.hover && F.hover.x != null && F.mode === 'live') flatDisc((F.hover.x - now.T.x) * YD, -(F.hover.y - now.T.y) * YD, .6, [...YELLOW, .8], 2, .024);
