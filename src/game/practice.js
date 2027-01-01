@@ -14,7 +14,7 @@ import {F} from './state.js';
 class Practice extends Rep{offense(){}defense(){}guard(i,D,x){return[x,-60]}}
 const pracPlay={id:'practice',name:'Practice',force:'flick',stance:'under',cushion:2,react:260,o:[{n:1,role:'T',x:20,y:20}]};
 export function practice(){F.prac={n:0,log:[],cal:null,msg:''};F.intro=false;F.play=pracPlay;F.init=undefined;F.seed=1;const rep=new Practice(pracPlay,1);rep.t=1e9;F.sc={rep,snaps:[],open:[[]],k:0,done:true};
-  F.stages=[];F.si=0;F.run=null;F.t=0;F.mode='live';F.paused=false;F.slow=1;F.blink=9;F.toast='';F.verdict=null;F.mk=[];F.mp=[0,0,1.1];if(F.head)F.base=F.head.slice();F.panelAt=null;app.panelDirty=true}
+  F.stages=[];F.si=0;F.run=F.pull=null;F.t=0;F.mode='live';F.paused=false;F.slow=1;F.blink=9;F.toast='';F.verdict=null;F.mk=[];F.mp=[0,0,1.1];if(F.head)F.base=F.head.slice();F.panelAt=null;app.panelDirty=true}
 export function pracThrow(th){const P=F.prac,c=P.cal,w=th.sw,r=new Practice(pracPlay,1);
   if(c){c.v[c.k].push(w.arm);w.h=speedFor[c.k];w.el=0;w.fit=true;w.tilt=0;w.over=null}
   r.throwIt(th);r.finish();aftermath(r);F.run=r;F.t=0;F.mode='flight';P.wait=.3;const D=r.disc,N=r.o.length*8;let top=0;for(const f of r.frames)if(f[N+3]>.5)top=Math.max(top,f[N+2]);

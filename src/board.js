@@ -86,7 +86,7 @@ export function panel(){
   $('which').innerHTML=saved.lib.map((q,i)=>`<option value="${i}"${i===saved.cur?' selected':''}>${esc(q.name)}</option>`).join('');
   for(const k of['force','stance','react'])for(const b of $(k).children)b.setAttribute('aria-pressed',String(p[k])===b.dataset.v);
   for(const b of $('after').children)b.setAttribute('aria-pressed',saved.after===b.dataset.v);
-  for(const b of $('lay').children)b.setAttribute('aria-pressed',(saved.layouts?'on':'off')===b.dataset.v);
+  for(const[id,k]of[['lay','layouts'],['pull','pull']])for(const b of $(id).children)b.setAttribute('aria-pressed',(saved[k]?'on':'off')===b.dataset.v);
   if(document.activeElement!==$('name'))$('name').value=p.name;$('del').textContent=PRESETS.some(q=>q.id===p.id)?'Reset':'Delete';$('undo').disabled=!saved.undo.length;
   $('play').textContent=B.on?'Pause':'Run';$('scrub').value=B.t;$('clock').textContent=B.t.toFixed(1)+' s';
   $('tip').textContent=edit?'Tap a player, then drag them or their arrows':B.rings?'Ringed = open right now':'';
@@ -117,6 +117,7 @@ $('sel').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
     if(v==='fake'&&!c.fake)c.fake=[clamp(q.x-dx/l*4,1,39),clamp(q.y-dy/l*4,1,109)];if(v==='alt')c.alt=[clamp(c.to[0],1,39),clamp(q.y+(dy>0?-9:17),1,109)];changed()}});
 for(const k of['force','stance','react'])$(k).onclick=e=>{const v=e.target.dataset.v;if(!v)return;keep();P()[k]=k==='react'?+v:v;changed()};
 $('after').onclick=e=>{if(e.target.dataset.v){saved.after=e.target.dataset.v;save();panel()}};
+$('pull').onclick=e=>{if(e.target.dataset.v){saved.pull=e.target.dataset.v==='on';save();panel()}};
 $('which').onchange=e=>{saved.cur=+e.target.value;B.sel=0;frameY();changed()};
 $('undo').onclick=()=>{const u=saved.undo.pop();if(!u)return;const[i,p]=JSON.parse(u);if(i<saved.lib.length&&saved.lib[i].id===p.id){saved.lib[i]=p;saved.cur=i;frameY()}changed()};
 $('mirror').onclick=()=>{keep();const m=v=>40-v;P().o.forEach(q=>{q.x=m(q.x);if(q.cut)for(const k of['to','fake','alt'])if(q.cut[k])q.cut[k][0]=m(q.cut[k][0])});P().force={flick:'backhand',backhand:'flick'}[P().force]||P().force;changed()};

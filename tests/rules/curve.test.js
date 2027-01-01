@@ -1,0 +1,11 @@
+/* Cutters running away from the thrower curve to where they're easier to throw to. Everyone else runs as before. */
+const test=require('node:test'),assert=require('node:assert'),E=require('./load-engine')(),{PRESETS,Rep,TUNE,FIELD}=E;
+/* one runner, alone: how far they end up to the side of a straight run, and where */
+function runs(force,x,gx,gy=45){const r=new Rep({...PRESETS[0],force},3),i=r.o.findIndex((q,k)=>k!==r.T),q=r.o[i],T=r.o[r.T];r.o.forEach((p,k)=>{p.done=true;if(k!==i&&k!==r.T){p.x=p.hx=1+k;p.y=p.hy=2}});
+  Object.assign(q,{x,y:T.y+12,vx:0,vy:0,st:'go',t0:r.t,ext:-1,gx,gy:T.y+gy,sx:x,sy:T.y+12});let early=0,f=0;while(q.ext<0&&f++<600){r.step();if(f===30)early=q.x-x}assert.ok(f<600,'they get there');return{side:q.x-gx,early,x:q.x,q}}
+test('they curve to the side the force leaves open',()=>{const a=runs('flick',20,20),b=runs('backhand',20,20);assert.ok(a.side>3,`flick: ${a.side.toFixed(1)} yd`);assert.ok(b.side<-3,`backhand: ${b.side.toFixed(1)} yd`);assert.ok(Math.abs(a.early)<1,'straight at first, then the curve')});
+test('near a sideline they curve to the middle, whatever the force',()=>{for(const force of['flick','backhand','straight']){assert.ok(runs(force,35,35).side<-3,force+', right side');assert.ok(runs(force,5,5).side>3,force+', left side')}});
+test('straight up: toward the middle, or straight if they are already there',()=>{assert.ok(runs('straight',27,27).side<-3);assert.ok(Math.abs(runs('straight',20,20).side)<1)});
+test('coming back to you, or going across, they run as before',()=>{for(const[x,gx,gy]of[[20,24,6],[10,28,14]])assert.ok(Math.abs(runs('flick',x,gx,gy).side)<1.1)});
+test('in real plays, curving does not make deep cuts harder to hit',()=>{const was=TUNE.bend,share=bend=>{TUNE.bend=bend;let w=0,o=0;for(const P of PRESETS)for(const force of['flick','backhand'])for(let s=1;s<=6;s++){const S=E.scout({...P,force},s*13);E.scoutSome(S,1e9);S.snaps.forEach((f,a)=>f.o.forEach((q,i)=>{const T=f.o[f.T];if(i===f.T||q.st!=='go'||q.vy<3||Math.hypot(q.x-T.x,q.y-T.y)<8||q.gy-q.sy<5)return;w++;o+=!!S.open[i][a];assert.ok(q.x>0&&q.x<FIELD.w)}))}return o/w};
+  try{const straight=share(0),bent=share(was);assert.ok(bent>straight-.04,`open ${(bent*100).toFixed(0)}% curving, ${(straight*100).toFixed(0)}% straight`)}finally{TUNE.bend=was}});

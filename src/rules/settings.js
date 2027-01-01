@@ -45,12 +45,26 @@ export const TUNE={
   lever:.1,                 // the disc's centre is this far past your hand, so a wrist snap counts (m)
   spin:50,                  // how fast it spins at 31 mph (radians a second); harder throws spin faster
   hexGap:12,                // hex: how far apart neighbours stand (yd)
+  hexTurn:150,              // how much the shape minds facing away from the middle of the field: higher turns it more, lower means less running
   hexBeat:.8,               // someone new may go this often (s)
   hexCuts:2,                // but never more than this many at once
   pairLegs:3,               // diamond cuts: a pair swaps under and deep this many times, then rests
   pairRest:1.2,             // for at least this long (s)
   turnBack:.2,              // in every formation, the next cutter goes this soon after the last one gets there (s)
   stackAway:.25,            // vertical stack: how far it sets up away from the disc's side, as a share of how far the disc is off the middle
+  followThrough:.25,        // after letting go, the thrower starts running this much later (s)
+  /* running away */
+  bend:.3,                  // how far a deep cut bends to the side, as a share of how long it is: 0 = straight
+  sideRoom:9,               // this close to a sideline (yards), they bend toward the middle instead
+  /* the pull */
+  pullWait:1.2,             // everyone stands on their line this long first (s)
+  pullUp:[13,18],           // how steeply it leaves (degrees): higher hangs longer, so more of the defense gets down the field
+  pullRun:6.2,              // how fast your teammates run to their spots (yd/s)
+  /* pump fakes */
+  fakeSwing:1.8,            // your hand, or the disc in it, has to move at least this fast (m/s)
+  fakePath:.1,              // and this far (m), then stop without letting go
+  fakeWide:.45,             // it's for a cutter within about this much of where you fake and face (radians)
+  pumpBite:.5,              // a defender who can see you goes for it for this long (s): higher makes fakes work better
   lookWide:.4,              // look within this much of a dump and it counts (radians; .4 is about 23 degrees)
   lookFor:.25,              // for at least this long (s)
   lookReact:.2,             // and they start their cut this much later (s)

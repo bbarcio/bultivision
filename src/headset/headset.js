@@ -14,6 +14,7 @@ import {loop} from '../screen/loop.js';
 import {ac} from '../sound.js';
 import {buttonsNow, press} from './buttons.js';
 import {showPanel} from './panel.js';
+import {feelForFake} from './pump.js';
 import {discPose, gripNow, grips, letGo, rememberHand} from './throwing.js';
 
 let space = null, held = {}; // where the headset measures from, and the buttons that were down in the last picture
@@ -28,14 +29,16 @@ function xrFrame(t, frame) {
   for (const source of app.xr.inputSources) {
     const hand = readHand(source, frame); if (!hand) continue;
     hands.push(hand);
-    if (hand.id === 'right') rememberHand(hand.raw, pose.transform.matrix, t);
+    if (hand.id === 'right') { rememberHand(hand.raw, pose.transform.matrix, t); feelForFake(hand, t) }
     readButtons(source, hand, t);
   }
   if (grips.pend && t - grips.pend.t > 150) grips.pend = null;
   const main = hands.find(h => h.id === 'right') || hands[0];
   if (main) { F.hand = [clamp(main.g[12] / YD, -2.2, 2.2), clamp(-main.g[14] / YD, -2.2, 2.2)]; F.handH = clamp(main.g[13] / YD, .15, 2.7) }
   if (F.intro || F.mode === 'report' || F.mode === 'replay') dropGrips();
+  const pulled = F.pull;
   if (!F.intro) stepFP(dt);
+  if (pulled && !F.pull) for (const h of hands) h.buzz(.6, 60); // you've got it
   F.hover = null;
   world(dt);
   showPanel(head, hands);
@@ -79,7 +82,7 @@ function readButtons(source, hand, t) {
 function drawHands(hands, main) {
   for (const h of hands) {
     ballAt([h.g[12], h.g[13], h.g[14]], .035, [.8, .6, .46]);
-    if (h === main && !F.run && !F.intro) heldDisc(discPose(h.g, gripNow()));
+    if (h === main && !F.run && !F.pull && !F.intro) heldDisc(discPose(h.g, gripNow()));
   }
 }
 /* the stall count floats over the marker's head */

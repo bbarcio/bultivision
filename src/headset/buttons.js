@@ -22,6 +22,7 @@ const MENU_JOBS = {
   trigger(hand) {
     const choice = F.panelAt && pointAt(hand)?.id; if (!choice) return true;
     if (choice === 'practice') { practice(); return true }
+    if (choice === 'pull') { saved.pull = !saved.pull; save(); app.panelDirty = true; return true }
     if (choice !== 'game') { P().force = choice; save(); usePlay(); app.panelDirty = true; return true }
     F.intro = false; newRep()},
   grip(hand) { if (hand.id === 'left') { saved.layouts = !saved.layouts; save() } },

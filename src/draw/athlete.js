@@ -6,10 +6,12 @@ import {scene} from './scene.js';
 import {flatDisc} from './shapes.js';
 import {V3, smooth} from './vectors.js';
 
+const mix = (a, b, m) => a + (b - a) * m;
+
 /* Draws one athlete. x, z = where they are, vx, vz = how they move, look = the spot they face when they aren't running.
    o says what they are doing:
      dt, t = time; tall = 1 is 5'10"; acc, go = how hard they push, and where they are about to go
-     hips = which way a defender's hips face; mark, arm = they are the marker, hands this high
+     hips = which way a defender's hips face; mark = 0 to 1, how much they are marking the thrower, arm = hands this high
      ready = 0 to 1, in the play and set to move: standing still, they wait in a crouch on their toes
      reach = a spot their hands go to; dive = 0 to 1, how far into a dive
      hop = jumping for joy: {low: how far their knees take them down, air: height off the ground, tuck: heels pulled up behind, point: how far their toes point down}, from hopping()
@@ -22,8 +24,8 @@ export function person(id, x, z, vx, vz, look, kit, number, o) {
   B.legs = [-1, 1].map(side => leg(side, B, o));
   B.hd = B.at(B.chestF + .06 + B.run * .03, 0, B.sh + .225);
   if (o.dive) B.nod = 1.05 * smooth(o.dive); // chin up on a dive, eyes on the disc
-  const arm = o.dive ? divingArm : o.mark ? markingArm : reachingArm;
-  if (arm === reachingArm) watchDisc(id, B, o);
+  const arm = o.dive ? divingArm : o.mark === 1 ? markingArm : o.mark ? leavingArm : reachingArm;
+  if (arm === reachingArm || arm === leavingArm) watchDisc(id, B, o);
   B.arms = [-1, 1].map(side => {
     const shoulder = B.at(B.chestF, side * .21, B.sh), [elbow, hand] = arm(side, shoulder, B, o);
     if (o.grab && o.hands) o.hands.push(hand);
@@ -47,21 +49,21 @@ function backToTheirHeight(o, [x, z], tall) {
 function stance(id, x, z, v, look, o) {
   const speed = hyp(...v), run = clamp(speed / 6, 0, 1), {ahead, aside} = turnHips(id, x, z, v, speed, run, look, o);
   const catching = o.grab && faceCatch(scene.yaws[id], o.grab, o.dt), a = scene.yaws[id] + (catching ? catching.turn : 0), ph = scene.phases[id], f = [Math.sin(a), 0, -Math.cos(a)], r = [Math.cos(a), 0, Math.sin(a)];
-  const lean = run * .22 * Math.max(.5, ahead) + (o.mark ? .12 : 0), tilt = leanIntoCuts(id, o), crouch = crouching(speed, o), push = hyp(...tilt), sink = clamp((push - .1) * .5, 0, .14);
-  let dip = sink + (o.mark ? markPose(o.arm).dip : .02 + run * .05 + Math.abs(Math.sin(ph)) * run * .05) + .15 * crouch, bend = .16 * crouch, air = 0;
+  const lean = run * .22 * Math.max(.5, ahead) + .12 * (o.mark || 0), tilt = leanIntoCuts(id, o), crouch = crouching(speed, o), push = hyp(...tilt), sink = clamp((push - .1) * .5, 0, .14);
+  let dip = sink + mix(.02 + run * .05 + Math.abs(Math.sin(ph)) * run * .05, o.mark ? markPose(o.arm).dip : 0, o.mark || 0) + .15 * crouch, bend = .16 * crouch, air = 0;
   if (o.grab) { const step = stepToDisc(o.grab, catching.from, x, z, f, lean, dip); ({x, z, air} = step); dip += step.low; bend += step.bend }
   if (o.hop) { dip = .01 + o.hop.low - heelUp(o.hop.point); bend = o.hop.low * .6; air = o.hop.air }
   const hip = .96 - dip, at = (F_, R_, U) => [x + f[0] * F_ + r[0] * R_ + tilt[0] * (U - .6), U + air, z + f[2] * F_ + r[2] * R_ + tilt[1] * (U - .6)];
-  return {x, z, a, f, r, at, run, ph, aside, push, crouch, hip, sh: hip + .50, chestF: lean * .55 + bend, squat: o.mark || o.grab && bend > .05};
+  return {x, z, a, f, r, at, run, ph, aside, push, crouch, hip, sh: hip + .50, chestF: lean * .55 + bend, squat: o.grab && bend > .05 ? 1 : o.mark || 0};
 }
 
 /* How far down they are in an athletic stance, 0 to 1. It fades as they start to run. */
-const crouching = (speed, o) => o.mark || o.dive ? 0 : (o.ready || 0) * (1 - smooth(clamp(speed / 3, 0, 1))) * (o.grab ? 1 - o.grab.m : 1);
+const crouching = (speed, o) => o.dive ? 0 : (1 - (o.mark || 0)) * (o.ready || 0) * (1 - smooth(clamp(speed / 3, 0, 1))) * (o.grab ? 1 - o.grab.m : 1);
 
 /* Turns them the way they run, or toward what they watch, and moves their stride along.
    Backpedaling: ahead is -1. Shuffling: aside is how hard, and which way. */
 function turnHips(id, x, z, [vx, vz], speed, run, look, o) {
-  const {yaws, phases} = scene, go = o.go && hyp(...o.go) > 1.2 ? o.go : [vx, vz], running = hyp(...go) > 1.2 && !o.mark && !o.dive;
+  const {yaws, phases} = scene, go = o.go && hyp(...o.go) > 1.2 ? o.go : [vx, vz], running = hyp(...go) > 1.2 && !(o.mark > .5) && !o.dive;
   const want = running ? Math.atan2(go[0], -go[1]) : Math.atan2(look[0] - x, -(look[1] - z)), fromRules = o.hips != null && !o.dive; // a defender's hips come from the rules
   if (yaws[id] === undefined) yaws[id] = want;
   yaws[id] += angle(want, yaws[id]) * Math.min(1, o.dt * 9);
@@ -73,10 +75,10 @@ function turnHips(id, x, z, [vx, vz], speed, run, look, o) {
 
 /* Speeding up, stopping or cutting: the body tips toward where it's pushing, the feet go out the other way, and the hips sink. */
 function leanIntoCuts(id, o) {
-  if (!o.acc || o.mark || o.dive) return [0, 0];
+  if (!o.acc || o.mark === 1 || o.dive) return [0, 0];
   const g = hyp(...o.acc), k = g > .3 ? Math.min(.42, .62 * Math.atan(g / 9.81)) / g : 0, to = o.acc.map(v => v * k), was = scene.tilts[id] || to, m = Math.min(1, Math.abs(o.dt) * 14);
   const tilt = scene.tilts[id] = was.map((v, i) => v + (to[i] - v) * m);
-  return o.grab ? tilt.map(v => v * (1 - o.grab.m)) : tilt;
+  return tilt.map(v => v * (1 - (o.grab ? o.grab.m : 0)) * (1 - (o.mark || 0)));
 }
 
 /* Making the catch, they turn toward the disc, but nobody can spin right round at a run. turn = how far their shoulders come round, from = which way the disc is from them once they've stepped in: always in front. */
@@ -100,12 +102,16 @@ function stepToDisc(grab, from, x, z, f, lean, dip) {
 function leg(side, B, o) {
   if (o.hop) return hopLeg(side, B.at, B.hip, B.f, o.hop);
   const {at, hip, run, ph, aside} = B, turn = side > 0 ? 0 : Math.PI, w = Math.sin(ph + turn), sideways = Math.abs(aside);
-  const width = o.mark ? .24 : .10, thigh = w * .62 * run * (1 - .7 * sideways), out = aside * w * .17 + side * sideways * .12, shin = thigh - Math.max(0, Math.cos(ph + turn)) * 1.25 * run * (1 - .6 * sideways);
-  const H = at(0, side * .095, hip), K = at(Math.sin(thigh) * .45 + .06 * run + (o.mark ? .14 : .02), side * width + out * .5, hip - Math.cos(thigh) * .44);
-  const A = at(Math.sin(thigh) * .45 + .06 * run + (o.mark ? .10 : 0) + Math.sin(shin) * .44, side * (width + .02) + out, Math.max(.07, hip - Math.cos(thigh) * .44 - Math.cos(shin) * .45));
+  const width = mix(.10, .24, o.mark || 0), thigh = w * .62 * run * (1 - .7 * sideways), out = aside * w * .17 + side * sideways * .12, shin = thigh - Math.max(0, Math.cos(ph + turn)) * 1.25 * run * (1 - .6 * sideways);
+  const H = at(0, side * .095, hip), K = at(Math.sin(thigh) * .45 + .06 * run + mix(.02, .14, o.mark || 0), side * width + out * .5, hip - Math.cos(thigh) * .44);
+  const A = at(Math.sin(thigh) * .45 + .06 * run + .10 * (o.mark || 0) + Math.sin(shin) * .44, side * (width + .02) + out, Math.max(.07, hip - Math.cos(thigh) * .44 - Math.cos(shin) * .45));
   if (B.squat) { // bent knees
     const v = (hip - .07) / 2, fw = Math.sqrt(Math.max(.004, .45 * .45 - v * v));
-    return [H, at(fw, side * .24, hip - v), at(.02, side * .27, .07), side]}
+    const k = at(fw, side * .24, hip - v), a = at(.02, side * .27, .07);
+    if (B.squat === 1) return [H, k, a, side];
+    for (let i = 0; i < 3; i++) { K[i] = mix(K[i], k[i], B.squat); A[i] = mix(A[i], a[i], B.squat) } // on the way out of it
+    keepLegLength(H, K, A, B.f, 1);
+    return [H, K, A, side]}
   if (B.crouch) at(.10, side * .21, .10).forEach((v, i) => A[i] += (v - A[i]) * B.crouch); // feet apart, hips back, heels up
   if (B.crouch || B.push > .02 || sideways > .02) keepLegLength(H, K, A, B.f, Math.min(1, Math.max(B.push / .1, sideways * 4, B.crouch)));
   return [H, K, A, side];
@@ -144,6 +150,11 @@ function runningArm(side, S, B) {
 function markingArm(side, S, {at, chestF, sh}, o) {
   const w = Math.sin(o.t * 3.1 + side) * .03, up = clamp(o.arm - sh + w, -.52, .52), out = Math.sqrt(.60 * .60 - up * up);
   return [at(chestF + .05, side * (.21 + out * .52), sh + up * .45 - .04), at(chestF + .14, side * (.21 + out), sh + up)];
+}
+/* The marker starts to run: from the mark to a running arm, a bit at a time */
+function leavingArm(side, S, B, o) {
+  const run = reachingArm(side, S, B, o), mark = markingArm(side, S, B, o), m = smooth(o.mark);
+  return run.map((p, j) => p.map((v, i) => mix(v, mark[j][i], m)));
 }
 /* How far their arms are up for the disc, 0 to 1, and where their head turns. Arms take a moment to go up and come down, and nobody reaches for a disc behind their back. */
 function watchDisc(id, B, o) {

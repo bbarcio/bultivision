@@ -1,10 +1,10 @@
-/* Your plays and choices, saved in this browser. saved = all plays, which one is showing, undo, and two settings. */
+/* Your plays and choices, saved in this browser. saved = all plays, which one is showing, undo, and three settings. */
 import {PRESETS} from './plays.js';
 import {clamp} from './rules/math.js';
 import {validAble} from './rules/players.js';
 
 export const  KEY='field-vision-1', copyOf=o=>JSON.parse(JSON.stringify(o));
-export const saved = {lib: PRESETS.map(copyOf), cur: 0, undo: [], after: 'go', layouts: true};
+export const saved = {lib: PRESETS.map(copyOf), cur: 0, undo: [], after: 'go', layouts: true, pull: false};
 export const num=v=>typeof v==='number'&&isFinite(v);
 export function validPlay(p){const pt=a=>Array.isArray(a)&&a.length===2&&a.every(num);
   if(!p||!Array.isArray(p.o)||p.o.length<2||p.o.length>7||p.o.filter(q=>q&&q.role==='T').length!==1)return null;
@@ -20,7 +20,7 @@ const newDump=p=>{const was={vert:{2:[24,36]},ho:{2:[29,38],3:[10,38]}}[p.id],no
 const newPairs=p=>{if(p.id!=='ho')return;const now=PRESETS.find(q=>q.id==='ho'),same=f=>now.o.every(m=>{const q=p.o.find(z=>z.n===m.n);return!m.cut?.pair||q?.cut&&['to','alt'].every(k=>q.cut[k]&&q.cut[k][0]===f(m.cut[k][0])&&q.cut[k][1]===m.cut[k][1])});
   if(same(x=>x)||same(x=>40-x))for(const q of p.o){const m=now.o.find(z=>z.n===q.n);if(m?.cut?.pair)q.cut.pair=m.cut.pair}};
 try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&Array.isArray(s.lib)){const l=s.lib.map(validPlay).filter(Boolean);if(l.length){saved.lib=l;saved.cur=clamp(s.cur|0,0,l.length-1)}}PRESETS.forEach((p,k)=>{if(saved.lib.some(q=>q.id===p.id))return;const at=Math.min(k,saved.lib.length);saved.lib.splice(at,0,copyOf(p));if(saved.cur>=at&&saved.lib.length>1)saved.cur++}); // a built-in play that's new since you last played
-  saved.lib.forEach(newDump);if(!(s?.v>=2))saved.lib.forEach(newPairs);if(s&&s.after==='one')saved.after='one';if(s&&s.layouts===false)saved.layouts=false}catch{}
+  saved.lib.forEach(newDump);if(!(s?.v>=2))saved.lib.forEach(newPairs);if(s&&s.after==='one')saved.after='one';if(s&&s.layouts===false)saved.layouts=false;if(s&&s.pull===true)saved.pull=true}catch{}
 export const P=()=>saved.lib[saved.cur], thr=()=>P().o.find(q=>q.role==='T');
-export const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({v:2,lib:saved.lib,cur:saved.cur,after:saved.after,layouts:saved.layouts}))}catch{}};
+export const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({v:2,lib:saved.lib,cur:saved.cur,after:saved.after,layouts:saved.layouts,pull:saved.pull}))}catch{}};
 export const keep=()=>{saved.undo.push(JSON.stringify([saved.cur,P()]));if(saved.undo.length>60)saved.undo.shift()};

@@ -6,6 +6,7 @@ import {P, copyOf, saved} from '../library.js';
 import {$} from '../page.js';
 import {carryOn} from '../rules/carry-on.js';
 import {clamp} from '../rules/math.js';
+import {pull} from '../rules/pull.js';
 import {runThrow, scout, scoutSome} from '../rules/scout.js';
 import {TUNE} from '../rules/settings.js';
 import {sizeFP} from '../screen/camera.js';
@@ -20,12 +21,15 @@ import {F, isThrower, stallCount, thrower} from './state.js';
 /* A possession is a list of stages, one per thrower. Each has its own scouted rep and your throw. */
 export function enter(seat){ac();F.on=true;F.seat=seat;F.yaw=0;F.pitch=-.04;F.tally=[0,0];F.tpl=copyOf(P());$('board').hidden=true;$('fp').hidden=false;sizeFP();newRep();app.last=performance.now()}
 export function leave(){F.on=false;$('fp').hidden=true;$('board').hidden=false;sizeBoard();panel()}
-export function newRep(){F.hold=0;F.stages=[];F.wait=1;F.blink=9;F.toast='';scene.yaws=[];$('rep').hidden=true;stage(F.tpl,null);F.mode='ready';hud()}
-function stage(play,init){F.hold=0;F.party=null;const seed=F.seat!=null?B.seed:1+(Math.random()*1e9|0);F.play=play;F.init=init;F.seed=seed;F.sc=scout(play,seed,init);F.run=null;F.t=0;F.paused=false;F.slow=1;F.panelAt=null;F.verdict=null;F.dumpLook=false;
+export function newRep(){F.hold=0;F.stages=[];F.wait=1;F.blink=9;F.toast='';scene.yaws=[];$('rep').hidden=true;if(F.seat==null&&saved.pull)return startPull();stage(F.tpl,null);F.mode='ready';hud()}
+/* the other team pulls to you. What comes after the catch is already worked out, so nothing has to wait once you have the disc. */
+function startPull(){const p=pull(F.tpl,1+(Math.random()*1e9|0));stage(p.play,p.init);F.pull=p;F.mode='pull';F.toast='Here comes the pull.';hud()}
+function pullStep(dt){const p=F.pull,was=F.t;F.t+=dt;if(was<p.disc.t0&&F.t>=p.disc.t0)snd('throw');if(F.t<p.t)return;F.pull=null;F.t=0;F.mode='live';F.toast='';snd('catch');hud()}
+function stage(play,init){F.hold=0;F.party=F.pull=null;const seed=F.seat!=null?B.seed:1+(Math.random()*1e9|0);F.play=play;F.init=init;F.seed=seed;F.sc=scout(play,seed,init);F.run=null;F.t=0;F.paused=false;F.slow=1;F.panelAt=null;F.verdict=null;F.dumpLook=false;
   F.mk=[];F.mp=[0,0,1.1];F.pivAt=[];F.want=0;F.piv=0;F.yaw=0;if(F.head&&!F.stages.length)F.base=F.head.slice();forgetLook();F.stages.push({play,init,seed,sc:F.sc,run:null,mk:F.mk});F.si=F.stages.length-1;lastCount=0}
 /* look back at any throw of the possession */
-export function review(k){F.party=null;k=clamp(k,0,F.stages.length-1);const g=F.stages[k];F.si=k;F.play=g.play;F.init=g.init;F.seed=g.seed;F.sc=g.sc;F.run=g.run;F.mk=g.mk;F.t=(g.run||g.sc.rep).t;F.verdict=g.verdict;F.mode='report';showReport()}
-export function hud(){const w=F.seat!=null,N=F.play.o.length,rep=F.mode==='report',play=!w&&!rep&&F.mode!=='replay'&&F.mode!=='party';$('ringsF').setAttribute('aria-pressed',F.rings);$('pause').textContent=F.paused?'Resume':'Pause';
+export function review(k){F.party=F.pull=null;k=clamp(k,0,F.stages.length-1);const g=F.stages[k];F.si=k;F.play=g.play;F.init=g.init;F.seed=g.seed;F.sc=g.sc;F.run=g.run;F.mk=g.mk;F.t=(g.run||g.sc.rep).t;F.verdict=g.verdict;F.mode='report';showReport()}
+export function hud(){const w=F.seat!=null,N=F.play.o.length,rep=F.mode==='report',play=!w&&!rep&&!['replay','party','pull'].includes(F.mode);$('ringsF').setAttribute('aria-pressed',F.rings);$('pause').textContent=F.paused?'Resume':'Pause';
   $('pause').hidden=rep;$('dump').hidden=!play;$('dump').textContent=F.dumpLook?'Upfield':'Dump';$('pl').hidden=$('pr').hidden=!play;$('pl').setAttribute('aria-pressed',F.want<0);$('pr').setAttribute('aria-pressed',F.want>0);
   $('hint').textContent=rep?'':w?`Through the eyes of ${F.seat>=N?'the defender on ':''}#${F.play.o[F.seat%N].n}`:F.mode==='ready'?'Pivot, then tap a receiver or open space. Drag to look.':F.mode==='replay'?'Half speed':F.toast;
 }
@@ -46,7 +50,7 @@ export function replay(){F.party=null;F.mode='replay';F.slow=.5;F.t=Math.max(0,(
 export function pauseF(){if(F.mode==='report')return;if(app.xr&&F.mode==='replay'&&F.paused&&F.t>=(F.run||F.sc.rep).t-.01)return replay();F.paused=!F.paused;hud()}
 let lastCount=0;
 export function stepFP(dt){
-  const s=performance.now();while(!F.sc.done&&performance.now()-s<(F.mode==='ready'?8:2.5))scoutSome(F.sc,1);
+  const s=performance.now();while(!F.sc.done&&performance.now()-s<(F.mode==='ready'||F.mode==='pull'?8:2.5))scoutSome(F.sc,1);
   F.moved=0;
   if(app.xr&&F.mode==='replay'){const end=(F.run||F.sc.rep).t,was=F.t,v=F.scrub; // the stick winds the play back and forward; it stays where you let go
     if(F.blink<9)F.blink+=dt;if(v){F.paused=true;F.t=clamp(F.t+v*Math.abs(v)*3*dt,0,end);F.moved=Math.abs(F.t-was)}else if(!F.paused&&(F.t+=dt*F.slow)>=end){F.t=end;F.paused=true}return}
@@ -54,6 +58,7 @@ export function stepFP(dt){
   if(F.hold>0)F.hold-=dt;
   if(F.mode==='ready'){F.wait-=dt;if(F.wait<=0){F.mode='live';lastCount=0;hud()}return}
   if(F.blink<9)F.blink+=dt;
+  if(F.mode==='pull')return pullStep(dt);
   if(F.mode==='party'){if(F.party.t>=.4&&!F.party.on){F.party.on=true;F.yaw=F.piv=0;F.pitch=-.04}if(F.party.t>=TUNE.party){F.mode='report';showReport()}return}
   if(F.mode==='hand'){if(F.blink>=.4){const n=carryOn(F.tpl,F.play,F.run);stage(n.play,n.init);F.mode='live';hud()}return}
   if(F.seat==null&&F.mode!=='replay'&&!app.xr){F.piv+=clamp(F.want-F.piv,-dt*4.5,dt*4.5)}

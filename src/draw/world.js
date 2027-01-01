@@ -17,7 +17,7 @@ export const eyeH = 1.7; // how high your eyes are on a flat screen (m)
 const BLUE = [.37, .95, 1], YELLOW = [1, .85, .35];
 const you = () => app.xr && F.body ? [F.body[0] * YD, -F.body[1] * YD] : [0, 0]; // where you stand, in metres
 const sinceHit = () => F.run && F.run.hit != null ? F.t - F.run.hit : 0;          // seconds since the throw was decided: below 0, it's still flying
-const openNow = i => F.sc.open[i][Math.floor(F.t / .2)];
+const openNow = i => !F.pull && F.sc.open[i][Math.floor(F.t / .2)];
 
 export function camSpot(frame) { if (F.seat == null) return [0, 0]; const T = thrower(), k = F.seat * 4; return [(frame[k] - T.x) * YD, -(frame[k + 1] - T.y) * YD] }
 
@@ -99,7 +99,7 @@ function drawDefender(i, now, time) {
   const k = (N + i) * 4, shift = marking && F.seat == null && F.mk[Math.min(F.mk.length - 1, Math.round(F.t / TUNE.dt))] || null; // how far the marker has moved with you: right, upfield, hand height
   const x = X(k) + (shift ? shift[0] * YD : 0), z = Z(k) - (shift ? shift[1] * YD : 0), vx = at(k + 2), vz = -at(k + 3), cutter = [X(i * 4), Z(i * 4)];
   const look = marking ? (app.xr && F.body ? you() : [F.piv * .62, 0]) : hyp(vx, vz) > 1 ? cutter : [(cutter[0] + disc[0]) / 2, (cutter[1] + disc[2]) / 2];
-  const doing = marking ? {tall: 1, mark: hyp(x, z) < 2.4, arm: shift ? shift[2] * YD : 1} : {tall: tallOf(numbers(F.play, i, true).tall), reach: closeDisc(x, z, now), hips: a[K + 4 + i] + angle(b[K + 4 + i], a[K + 4 + i]) * u};
+  const doing = marking ? {tall: 1, mark: clamp((2.7 - hyp(x, z)) / .9, 0, 1), arm: shift ? shift[2] * YD : 1} : {tall: tallOf(numbers(F.play, i, true).tall), reach: closeDisc(x, z, now), hips: a[K + 4 + i] + angle(b[K + 4 + i], a[K + 4 + i]) * u};
   drawPlayer(N + i, now, {id: 20 + i, x, z, vx, vz, look, kit: DEF, n: O[i].n}, {...time, ...pushing(k, now), ...doing});
 }
 /* draws a player the way they are: catching, diving, or neither */
@@ -133,6 +133,7 @@ function replayNumbers({O, X, Z, ti}) {
 function drawDisc(now) {
   const {disc, grab, held, flying} = now;
   if (grab && grab.rise && !grab.off) disc[1] -= grab.rise * (1 - grab.hang); // they bring it down as they land
+  if (F.pull) intoYourHand(disc);
   F.caught = grab && disc.slice();
   if (held) held.forEach((v, i) => disc[i] = v); // it stays in the diver's hands
   if (!flying && F.seat == null) return; // you are holding it
@@ -140,11 +141,16 @@ function drawDisc(now) {
   if (!held && !(grab && !grab.off)) disc[1] = Math.max(disc[1], discFloor(y));
   const c = Math.abs(y[0]) < .8 ? [1, 0, 0] : [0, 0, 1], k = c[0] * y[0] + c[2] * y[2], x = c.map((v, i) => v - k * y[i]), l = hyp(...x);
   F.lie = [disc[1], ...y];
-  discAt(x.map(v => v / l), y, cross(x, y).map(v => v / l), disc, 1.2);
+  discAt(x.map(v => v / l), y, cross(x, y).map(v => v / l), disc, F.pull ? clamp(hyp(disc[0], disc[2]) / 11, 1.2, 5) : 1.2); // a pull is drawn bigger while it's far away, so you can follow it
   flatDisc(disc[0], disc[2], .22, [.03, .08, .04, .4], 1, .014);
 }
+/* the last bit of the pull: it goes to where your hand is */
+function intoYourHand(disc) {
+  const m = smooth(clamp(1 - (F.pull.t - F.t) / .4, 0, 1)), hand = app.xr && F.hand ? [F.hand[0] * YD, F.handH * YD, -F.hand[1] * YD] : [.3, eyeH - .5, -.66];
+  hand.forEach((v, i) => disc[i] += (v - disc[i]) * m);
+}
 function discTop({flying, held, since}) {
-  const D = F.run && F.run.disc, res = F.run && F.run.result, q = flying && D && D.pts && D.pts[clamp(Math.round((F.t - D.t0) / TUNE.dt), 0, D.pts.length - 1)];
+  const D = (F.run || F.pull)?.disc, res = F.run && F.run.result, q = flying && D && D.pts && D.pts[clamp(Math.round((F.t - D.t0) / TUNE.dt), 0, D.pts.length - 1)];
   const inFlight = held || !flying ? [0, 1, 0] : q ? [D.ux * q[4] + D.uy * q[3], q[5], D.ux * q[3] - D.uy * q[4]] : [-.18, .98, 0];
   if (!(since > 0)) return inFlight;
   if (res && res.pick) return [0, 1, 0];
