@@ -1,0 +1,16 @@
+{
+  "name": "bultivision",
+  "private": true,
+  "description": "Only for the tests. The game itself needs no packages and no build step.",
+  "scripts": {
+    "test": "node --test tests/rules/*.test.js",
+    "test:browser": "node --test --test-concurrency=4 tests/browser/*.test.js",
+    "balance": "node tests/rules/balance.js",
+    "fakes": "node tests/rules/fakes.js",
+    "version": "node tools/version.js",
+    "start": "node tests/browser/serve.js 8000"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.1"
+  }
+}

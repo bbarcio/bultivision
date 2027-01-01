@@ -14,7 +14,7 @@ Draw a play as O's and /'s, then stand inside it, pivot around the marker and wo
 - **Force:** point at **Flick**, **Backhand** or **Straight up** on the menu and pull the trigger. The name is the side left open. Straight up puts the marker square in front of you with both sides open. With mixed defense, the others then mostly play under.
 - **Practice and calibrate:** pick Practice, or press A or X (the lower round button) on the menu. No defenders, and a board shows the numbers for each throw. On the field, a blue spot marks where it could be caught and a white one marks where it lands. Press A or X again to calibrate: three throws each at 10, 20 and 65 yards, and the game fits throw power to your arm. It's saved in that browser.
 - The disc leaves from your hand, so step, reach low or stretch high to get around the marker.
-- Left trigger resets the pivot spot. The marker counts the stall out loud if the browser has a voice, over a blip that gets higher each second. Left grip shows who is open, with a blue ring under them. While playing, A/X pauses or replays. In a replay, the stick winds the play back and forward, A/X plays or pauses, and B/Y goes back to the results. Numbers float over your teammates, and a blue ring shows under them while they're open. B/Y opens the menu and changes the defense. On the menu, left grip turns **gratuitous layouts** on or off: now and then someone dives for no good reason. It never changes the result. Score, and the crowd cheers while your team runs in to celebrate. The stick changes the play, or flips through your throws afterward.
+- Left trigger resets the pivot spot. The stall count is a blip that gets higher each second. Left grip shows who is open, with a blue ring under them. While playing, A/X pauses or replays. In a replay, the stick winds the play back and forward, A/X plays or pauses, and B/Y goes back to the results. Numbers float over your teammates, and a blue ring shows under them while they're open. B/Y opens the menu and changes the defense. On the menu, left grip turns **gratuitous layouts** on or off: now and then someone dives for no good reason. It never changes the result. Score, and the crowd cheers while your team runs in to celebrate. The stick changes the play, or flips through your throws afterward.
 
 ## How the disc flies
 The disc is a simulated 175 g Ultra-Star. The equations, weight and spin come from [Sarah Hummel's study of that disc](https://morleyfielddgc.wordpress.com/wp-content/uploads/2009/04/hummelthesis.pdf) (UC Davis, 2003), with the wind-tunnel numbers it uses for lift, drag and tipping.
@@ -25,4 +25,23 @@ The disc is a simulated 175 g Ultra-Star. The equations, weight and spin come fr
 - **Help for you:** the game gives a level throw a slight upward angle (`launch`, `noseUp`).
 
 ## Code
-One `index.html`, no libraries and no build step. The sections are listed at the top of the file. All feel numbers are in the `TUNE` block.
+No libraries and no build step: the browser loads the files in `src/` as they are.
+
+| Folder | What's in it |
+|---|---|
+| `src/rules/` | The game itself: movement, defense, the disc, who is open. It never touches the screen, so it can be tested alone. Every feel number is in `settings.js`. |
+| `src/game/` | A game from start to finish: throws, results, replay, practice. `state.js` holds everything about the current possession. |
+| `src/draw/` | The 3D picture: athletes, the field, the sideline. |
+| `src/headset/` | Starting VR, the buttons, the menu panel, and reading your throwing motion. |
+| `src/screen/` | The same game on a phone or computer. |
+| `src/` | The play board, saved plays, sound, and `main.js`, which starts it all. |
+
+**Try it on this computer:** `npm start`, then open http://localhost:8000. Opening `index.html` by double-clicking doesn't work.
+
+**Before a release:** `npm run version 0.15.0`. It sets the version and stamps it on every file, so a browser never mixes old files with new ones. Run `npm run version` after adding or removing a file.
+
+**Tests**
+- `npm test`: the rules, in a second. GitHub runs these on every push.
+- `npm install` once, then `npm run test:browser`: the whole game in a hidden Chrome with a pretend headset, in about two minutes.
+- `npm run balance` shows how often cutters get open, and `npm run fakes` shows what a fake is worth.
+- `node tests/browser/same-pictures.js old-folder`: after a cleanup, checks that every picture is still exactly the same as in an older copy.

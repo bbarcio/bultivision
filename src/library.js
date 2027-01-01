@@ -1,0 +1,20 @@
+/* Your plays and choices, saved in this browser. saved = all plays, which one is showing, undo, and two settings. */
+import {PRESETS} from './plays.js';
+import {clamp} from './rules/math.js';
+
+export const  KEY='field-vision-1', copyOf=o=>JSON.parse(JSON.stringify(o));
+export const saved = {lib: PRESETS.map(copyOf), cur: 0, undo: [], after: 'go', layouts: true};
+export const num=v=>typeof v==='number'&&isFinite(v);
+export function validPlay(p){const pt=a=>Array.isArray(a)&&a.length===2&&a.every(num);
+  if(!p||!Array.isArray(p.o)||p.o.length<2||p.o.length>7||p.o.filter(q=>q&&q.role==='T').length!==1)return null;
+  const ns=new Set();for(const q of p.o){if(!num(q.x)||!num(q.y)||!(q.n>=1&&q.n<=99)||ns.has(q.n)||!'TDSC'.includes(q.role))return null;ns.add(q.n);
+    if(q.role==='T')delete q.cut;
+    if(q.cut){const c=q.cut;if(!pt(c.to)||(c.fake&&!pt(c.fake))||(c.alt&&!pt(c.alt))||!c.when||!['start','break','clear','stall'].includes(c.when.k))return null}}
+  return{id:String(p.id||'my-'+Date.now()).slice(0,40),name:String(p.name||'My play').slice(0,40),force:['backhand','straight'].includes(p.force)?p.force:'flick',
+    stance:['under','deep','mixed'].includes(p.stance)?p.stance:'mixed',cushion:clamp(+p.cushion||2.2,.5,6),react:clamp(+p.react||260,80,800),o:p.o}}
+/* saved copies of the built-in plays from before v0.5: move the dump back, unless you had moved him yourself */
+const newDump=p=>{const was={vert:{2:[24,36]},ho:{2:[29,38],3:[10,38]}}[p.id],now=PRESETS.find(q=>q.id===p.id);if(was)p.o.forEach((q,i)=>{const w=was[q.n],m=now.o.find(z=>z.n===q.n);if(w&&m&&q.role==='D'&&q.x===w[0]&&q.y===w[1])p.o[i]={...q,...copyOf(m)}})};
+try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&Array.isArray(s.lib)){const l=s.lib.map(validPlay).filter(Boolean);if(l.length){saved.lib=l;saved.cur=clamp(s.cur|0,0,l.length-1)}}saved.lib.forEach(newDump);if(s&&s.after==='one')saved.after='one';if(s&&s.layouts===false)saved.layouts=false}catch{}
+export const P=()=>saved.lib[saved.cur], thr=()=>P().o.find(q=>q.role==='T');
+export const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({lib:saved.lib,cur:saved.cur,after:saved.after,layouts:saved.layouts}))}catch{}};
+export const keep=()=>{saved.undo.push(JSON.stringify([saved.cur,P()]));if(saved.undo.length>60)saved.undo.shift()};

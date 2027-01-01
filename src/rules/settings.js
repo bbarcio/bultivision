@@ -1,0 +1,48 @@
+/* The feel of the game, in one place. Everything is in yards: x runs 0 to 40 across the field, y runs 0 to 110
+   (goal lines at 20 and 90). The offense always attacks toward higher y. */
+export const TUNE={
+  dt:1/60,
+  top:7.0,          // top speed, cutters AND defenders (yd/s)
+  jog:4.6,          // holding or shuffling in the stack
+  accel:7.5,        // speeding up (yd/s2)
+  brake:12,         // planting and stopping
+  fakeMax:.45,      // longest a fake lasts (s)
+  jab:1.2,          // a fake is one hard step this long, never a run (yd)
+  dumpHalo:4.5,     // the dump and his defender stay at least about this far from you (yd)
+  carryOn:.55,      // keep running this long past the end of a cut (s)
+  halo:3,           // nobody closer than this to the thrower
+  space:6,          // two cutters may not attack spots closer than this
+  shade:1.1,        // defender's step toward the open side
+  shuffle:4.3,      // a defender's top speed sideways, hips square to the cutter (yd/s)
+  backpedal:4.7,    // and going backward
+  hipTurn:7,        // how fast he can turn his hips (radians a second): lower makes fakes hurt more
+  commit:2.6,       // a cutter moving this fast makes him open his hips and run (yd/s): raise it and he bites less
+  bite:.3,          // he believes that first hard move for this long: raise it and fakes work better (s)
+  beaten:1.2,       // so does being this far from where he wants to be (yd)
+  discReact:.32,    // defenders notice the throw this much later (s)
+  discSpeed:15.5, aroundSpeed:12.5, maxThrow:48,
+  reachO:.95, reachD:.8, jump:2.65,
+  markX:.85, markY:1.2, markSpan:.7, pivot:.9,
+  clean:1.35,       // 'open' means the nearest defender is at least this far off at the catch
+  lunge:1.25,       // how far a pivot carries the release (yd)
+  markReact:.32,markSpeed:3.2,markFollow:.72, // how the marker follows your body and disc
+  markBody:.33,armBand:.2,  // a real throw: half-width of his body with a disc's edge, and how far above or below his hands a disc gets by (yd)
+  discSpace:.7,             // his chest never gets closer to yours than this: two half-bodies plus one disc (yd)
+  foot:-.16,                // your planted left foot, left of your head when you stand square (m)
+  /* the real throw: h = how fast the disc is moving in your hand, in metres a second */
+  swingMin:1.2,             // slower than this, measured against your body, and the disc stays in your hand
+  swingPath:.07,            // your hand must also have swung at least this far past your body (m)
+  takeBack:.3,              // grab the disc again within this many seconds and it was a grip switch, not a throw
+  launch:4, noseUp:3,       // a level throw leaves this many degrees upward, with the disc's nose this much higher still
+  swingGain:.82,             // raise it if your throws come up short, lower it if they sail
+  snap:.17, snapFore:.07,   // extra snap for swings over 6 m/s, backhand and forehand: raise it if only your hard throws come up short
+  swingLook:.14,            // the fastest moment in this many seconds before you let go is the throw
+  swingAim:.06,             // the direction you are swinging over this many seconds before you let go is the aim
+  foreOut:.12,              // forehand: the disc's centre is this far out of the top of the controller (m)
+  lever:.1,                 // the disc's centre is this far past your hand, so a wrist snap counts (m)
+  spin:50,                  // how fast it spins at 31 mph (radians a second); harder throws spin faster
+  layouts:.3,               // how often a throw gets a gratuitous layout, when they're on
+  party:5,                  // how long the team celebrates a goal before the report comes up (s)
+  stall:10
+};
+export const FIELD={w:40,len:110,g0:20,g1:90};
