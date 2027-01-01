@@ -19,7 +19,7 @@ export function body(id,x,z,J,kit,n,q){
   const B=at(0,0,hip-.05),sp=V3(at(chestF,0,sh),B).map(v=>v/.55),su=unit(sp),W=cross(su,r),c=h=>along(B,sp,h+.05),o0=along(B,sp,.05);set(CHEST,r,sp,W,o0,1);
   const hp=along(hd,hf,-.014);set(HEAD,hr,hu,hv,hd,1);set(NECK,c(.50),blend(c(.50),hp,.4),along(hp,hu,-.07),f);
   const tb=along(along(hd,hf,-.095),hu,.045),sw=Math.sin(ph*2)*.03*run;set(TAIL,tb,along(along(tb,f,-.05-.05*run),Y,-.05),along(along(along(tb,f,-.045-.11*run),Y,-.18+.06*run),r,sw),r);
-  for(const[H,K,An,s]of J.legs){const i=s>0?1:0;set(LEG+i,H,K,An,f);const shin=unit(V3(An,K)),lift=clamp((An[1]-.085)*5,0,1)*.85,d0=unit(along(f,shin,-(f[0]*shin[0]+f[1]*shin[1]+f[2]*shin[2]))),d=unit(blend(f,d0,lift));let up=unit(cross(d,r));if(up[1]<0)up=up.map(v=>-v);set(FOOT+i,r,up,d,along(An,up,-.052),1)}
+  for(const[H,K,An,s,point]of J.legs){const i=s>0?1:0;set(LEG+i,H,K,An,f);const shin=unit(V3(An,K)),lift=clamp((An[1]-.085)*5,0,1)*.85,d0=unit(along(f,shin,-(f[0]*shin[0]+f[1]*shin[1]+f[2]*shin[2]))),d=point==null?unit(blend(f,d0,lift)):[f[0]*Math.cos(point),-Math.sin(point),f[2]*Math.cos(point)];let up=unit(cross(d,r));if(up[1]<0)up=up.map(v=>-v);set(FOOT+i,r,up,d,along(An,up,-.052),1)}
   const fr=unit([f[0],.25,f[2]]);
   for(const[S,E,H,s]of J.arms){const i=s>0?1:0;set(ARM_+i,along(S,r,-s*.012),E,H,fr);set(SLEEVE+i,along(along(c(.405),r,s*.075),W,-.004),along([S[0],S[1]-.052,S[2]],r,-s*.012),E,fr);
     const d=unit(V3(H,E)),p0=along(cross(d,r),f,.25),p=unit(along(p0,d,-(p0[0]*d[0]+p0[1]*d[1]+p0[2]*d[2])));set(HAND+i,cross(p,d).map(v=>-v*s),d,p,along(H,d,-.035),1)} // the palm faces back with the arm hanging, down with it out in front, forward with it up

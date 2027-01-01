@@ -12,6 +12,7 @@ import {V3, smooth} from './vectors.js';
      hips = which way a defender's hips face; mark, arm = they are the marker, hands this high
      ready = 0 to 1, in the play and set to move: standing still, they wait in a crouch on their toes
      reach = a spot their hands go to; dive = 0 to 1, how far into a dive
+     hop = jumping for joy: {low: how far their knees take them down, air: height off the ground, tuck: heels pulled up behind, point: how far their toes point down}, from hopping()
      grab = making the catch: {p: where it's caught, way: which way that is from them, m: 0 to 1 as it arrives, hang: 1 in the air to 0 landed, run: the throw}; hands = filled in with where their hands end up */
 export function person(id, x, z, vx, vz, look, kit, number, o) {
   const tall = o.tall || 1, feet = [x, z];
@@ -49,6 +50,7 @@ function stance(id, x, z, v, look, o) {
   const lean = run * .22 * Math.max(.5, ahead) + (o.mark ? .12 : 0), tilt = leanIntoCuts(id, o), crouch = crouching(speed, o), push = hyp(...tilt), sink = clamp((push - .1) * .5, 0, .14);
   let dip = sink + (o.mark ? markPose(o.arm).dip : .02 + run * .05 + Math.abs(Math.sin(ph)) * run * .05) + .15 * crouch, bend = .16 * crouch, air = 0;
   if (o.grab) { const step = stepToDisc(o.grab, catching.from, x, z, f, lean, dip); ({x, z, air} = step); dip += step.low; bend += step.bend }
+  if (o.hop) { dip = .01 + o.hop.low - heelUp(o.hop.point); bend = o.hop.low * .6; air = o.hop.air }
   const hip = .96 - dip, at = (F_, R_, U) => [x + f[0] * F_ + r[0] * R_ + tilt[0] * (U - .6), U + air, z + f[2] * F_ + r[2] * R_ + tilt[1] * (U - .6)];
   return {x, z, a, f, r, at, run, ph, aside, push, crouch, hip, sh: hip + .50, chestF: lean * .55 + bend, squat: o.mark || o.grab && bend > .05};
 }
@@ -96,6 +98,7 @@ function stepToDisc(grab, from, x, z, f, lean, dip) {
 
 /* One leg: hip, knee, ankle. side = -1 left, 1 right */
 function leg(side, B, o) {
+  if (o.hop) return hopLeg(side, B.at, B.hip, B.f, o.hop);
   const {at, hip, run, ph, aside} = B, turn = side > 0 ? 0 : Math.PI, w = Math.sin(ph + turn), sideways = Math.abs(aside);
   const width = o.mark ? .24 : .10, thigh = w * .62 * run * (1 - .7 * sideways), out = aside * w * .17 + side * sideways * .12, shin = thigh - Math.max(0, Math.cos(ph + turn)) * 1.25 * run * (1 - .6 * sideways);
   const H = at(0, side * .095, hip), K = at(Math.sin(thigh) * .45 + .06 * run + (o.mark ? .14 : .02), side * width + out * .5, hip - Math.cos(thigh) * .44);
@@ -106,6 +109,19 @@ function leg(side, B, o) {
   if (B.crouch) at(.10, side * .21, .10).forEach((v, i) => A[i] += (v - A[i]) * B.crouch); // feet apart, hips back, heels up
   if (B.crouch || B.push > .02 || sideways > .02) keepLegLength(H, K, A, B.f, Math.min(1, Math.max(B.push / .1, sideways * 4, B.crouch)));
   return [H, K, A, side];
+}
+/* Jumping for joy, over and over. t = seconds, height = how high (m). They sink, push off their toes, tuck their heels a little in the air, and land toes first into bent knees. */
+export function hopping(t, height) {
+  const air = 2 * Math.sqrt(2 * height / 9.81), ground = .34, s = ((t % (air + ground)) + air + ground) % (air + ground), u = (s - ground) / air; // as long in the air as a real jump that high
+  if (u >= 0) return {low: 0, air: 4 * height * u * (1 - u), tuck: Math.sin(Math.PI * u) ** 2, point: .75};
+  const g = s / ground, flat = smooth(clamp(Math.min(g, 1 - g) / .3, 0, 1));
+  return {low: .24 * Math.sin(Math.PI * g) ** 1.5, air: 0, tuck: 0, point: .75 * (1 - flat)};
+}
+export const heelUp = point => .17 * Math.sin(point) + .052 * (Math.cos(point) - 1); // up on their toes, the ankle is this much higher
+export function hopLeg(side, at, hip, f, {tuck, point}) {
+  const H = at(0, side * .095, hip), A = at(.03 - .20 * tuck, side * .14, .07 + heelUp(point) + .16 * tuck), K = at(.1, side * .13, hip / 2);
+  keepLegLength(H, K, A, f, 1);
+  return [H, K, A, side, point + .5 * tuck];
 }
 /* A leg keeps its length however far the foot goes out, and the knee takes up the sink. m = how much of that to apply */
 function keepLegLength(H, K, A, f, m) {

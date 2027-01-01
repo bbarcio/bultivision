@@ -1,6 +1,7 @@
 /* The home sideline, on your right as you look upfield, and the cones. */
 import {partyOn} from '../game/state.js';
 import {clamp} from '../rules/math.js';
+import {heelUp, hopLeg, hopping} from './athlete.js';
 import {body} from './cast.js';
 import {YD} from './gl.js';
 import {scene} from './scene.js';
@@ -22,12 +23,13 @@ function sideline(T){
     for(const s of[-1,1]){rodAt(p(.24,s*.27,.02),p(-.22,s*.27,.44),.011,steel);rodAt(p(-.24,s*.27,.02),p(.22,s*.27,.44),.011,steel);rodAt(p(.24,s*.27,.02),p(.24,-s*.27,.42),.010,steel);rodAt(p(-.22,s*.27,.40),p(-.34,s*.27,.94),.012,steel);rodAt(p(-.27,s*.29,.64),p(.20,s*.29,.62),.018,shade(k,.7),.032);rodAt(p(.22,s*.28,.42),p(.19,s*.28,.62),.010,steel)}
     rodAt(p(-.21,0,.41),p(.24,0,.44),.27,k,.014,r);rodAt(p(-.235,0,.46),p(-.345,0,.93),.27,k,.014,r)};
   const won=partyOn(),t=performance.now()/1000;
-  for(const[id,X,Y,a,k,kit]of HOME){const c=at(X,Y,a),{x,z,f,r,p}=c,up=won?.5+.5*Math.sin(t*7+id):0,hip=.53+(won?.43:0),sh=hip+.5,cF=won?.02:-.07;chair(c,k);
+  for(const[id,X,Y,a,k,kit]of HOME){const c=at(X,Y,a),{x,z,f,r,p}=c,up=won?.5+.5*Math.sin(t*7+id):0,jump=won?hopping(t+id*.37,.1+id%3*.05):null,hip=won?.95-jump.low+heelUp(jump.point):.53,sh=hip+.5,cF=won?.02:-.07;chair(c,k);
     /* seated, hands on the knees, eyes on the disc; up out of the chair with arms in the air when you score */
     const J={legs:[],arms:[],f,r,hip,sh,chestF:cF,at:p,run:0,ph:0,hd:p(cF+.06,0,sh+.225)},w=won?[0,0]:scene.WATCH,d=[w[0]-x,w[1]-z],want=Math.atan2(d[0]*r[0]+d[1]*r[2],d[0]*f[0]+d[1]*f[2]);J.turn=clamp(want,-1,1);
-    for(const s of[-1,1]){if(won)J.legs.push([p(.30,s*.095,hip),p(.34,s*.11,.50),p(.32,s*.12,.07),s]);else J.legs.push([p(0,s*.095,hip-.01),p(.43,s*.14,.52),p(.40+.06*s*(id%2?1:-1),s*.15,.07),s]);
+    for(const s of[-1,1]){if(won)J.legs.push(hopLeg(s,(F_,R_,U)=>p(F_+.48,R_,U),hip,f,jump));else J.legs.push([p(0,s*.095,hip-.01),p(.43,s*.14,.52),p(.40+.06*s*(id%2?1:-1),s*.15,.07),s]);
       J.arms.push([p(cF,s*.21,sh),won?p(cF+.10,s*.30,sh+.20):p(.07,s*.27,sh-.25),won?p(cF+.14,s*.24,sh+.42+.08*up):p(.31,s*.15,hip+.13),s])}
-    if(won){const q=J.at;J.at=(F_,R_,U)=>q(F_+.30,R_,U);J.hd=J.at(cF+.06,0,sh+.225);for(const A of J.arms)for(const v of A.slice(0,3)){v[0]+=f[0]*.30;v[2]+=f[2]*.30}}
+    if(won){const q=J.at;J.at=(F_,R_,U)=>q(F_+.48,R_,U);J.hd=J.at(cF+.06,0,sh+.225);for(const A of J.arms)for(const v of A.slice(0,3)){v[0]+=f[0]*.48;v[2]+=f[2]*.48}
+      const q2=J.at;J.at=(...a)=>{const v=q2(...a);v[1]+=jump.air;return v};J.hd[1]+=jump.air;for(const l of[...J.legs,...J.arms])for(const v of l.slice(0,3))v[1]+=jump.air} // off the ground
     body(id,x,z,J,kit,'',1)}
   for(const[X,Y,a,k]of EMPTY)chair(at(X,Y,a),k);
   for(const[X,Y,a,k,long]of BAGS){const{x,z,r,p}=at(X,Y,a);flatDisc(x,z,.45,[.03,.08,.04,.42],1,.010); // disc bags: a long one lying down, or a backpack standing up

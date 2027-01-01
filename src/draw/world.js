@@ -5,7 +5,7 @@ import {F, frames, partyOn, thrower, throwerIndex} from '../game/state.js';
 import {angle, clamp, hyp} from '../rules/math.js';
 import {numbers} from '../rules/players.js';
 import {TUNE} from '../rules/settings.js';
-import {REACHED, dive, person} from './athlete.js';
+import {hopping, REACHED, dive, person} from './athlete.js';
 import {YD} from './gl.js';
 import {DEF, OFF, tallOf} from './looks.js';
 import {scene} from './scene.js';
@@ -56,9 +56,8 @@ function partyScene(dt) {
   const p = F.party, c = you(), n = p.who.length;
   p.who.forEach((i, k) => {
     const a = (k - (n - 1) / 2) * .44, R = 1.9 + (k % 2) * .55, t = Math.max(0, p.t - .4 - k * .09), left = Math.max(0, 8 - t * 5.5), d = R + left, x = c[0] + Math.sin(a) * d, z = c[1] - Math.cos(a) * d, arrived = !left, v = arrived ? 0 : 5.5;
-    const up = arrived ? Math.abs(Math.sin(p.t * 5.2 + k * 1.3)) * .34 : 0, q = scene.Q.length, w = Math.sin(p.t * 9 + k) * .35;
-    person(i, x, z, -Math.sin(a) * v, Math.cos(a) * v, c, OFF, F.play.o[i].n, {dt: F.paused ? 0 : dt, t: p.t, tall: tallOf(numbers(F.play, i).tall), reach: arrived ? [x + w, 4, z] : null});
-    if (up) { const u = scene.CAST[scene.CAST.length - 1].u; for (let j = 0; j < u.length; j += 4) if (u[j + 3]) u[j + 1] += up; for (let j = q + 60; j < scene.Q.length; j += 10) scene.Q[j + 1] += up }}); // the shadow stays on the ground
+    const body = numbers(F.play, i), hop = arrived ? hopping(p.t + k * .29, .2 + body.spring * .018) : null, w =  Math.sin(p.t * 9 + k) * .35;
+    person(i, x, z, -Math.sin(a) * v, Math.cos(a) * v, c, OFF, F.play.o[i].n, {dt: F.paused ? 0 : dt, t: p.t, tall: tallOf(body.tall), hop, reach: arrived ? [x + w, 4, z] : null})});
 }
 
 /* Someone laying out: who (cutters first, then defenders), p = 0 to 1 how far tipped over, g = 0 to 1 how far down on the grass, catches = it's for the catch. */

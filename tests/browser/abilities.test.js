@@ -4,9 +4,9 @@ test('you can set each player and their defender, undo it, and it is remembered'
   const g=await open(t,{size:[1100,900],seed:5}),{page}=g;await page.click('#back');
   const q=()=>page.evaluate(async()=>{const l=await import('./src/library.js');const q=l.P().o[2];return{able:q.able,ableD:q.ableD,kept:JSON.parse(localStorage.getItem(l.KEY))?.lib[0].o[2].able}}),slide=(k,v)=>page.locator('#able-'+k).fill(String(v));
   await page.evaluate(async()=>{const{B,panel}=await import('./src/board.js'),{P}=await import('./src/library.js');B.sel=P().o[2].n;panel()});
-  await slide('fast',9);await slide('tall',75);await page.click('#whose [data-v="ableD"]');await slide('quick',2);
-  const r=await q();assert.deepEqual(r.able,{fast:9,tall:75});assert.deepEqual(r.ableD,{quick:2});assert.deepEqual(r.kept,{fast:9,tall:75});
-  assert.match(await page.locator('#legend').innerText(),/Height\s+Speed\s+Quick\s+Jump\s+#3\s+9\s+9\s+3\s+4\s+Defender\s+5\s+4\s+2\s+5/); // the legend spells out both
+  await slide('fast',9);await slide('tall',75);await page.click('#whose [data-v="ableD"]');await slide('quick',5);
+  const r=await q();assert.deepEqual(r.able,{fast:9,tall:75});assert.deepEqual(r.ableD,{quick:5});assert.deepEqual(r.kept,{fast:9,tall:75});
+  assert.match(await page.locator('#legend').innerText(),/Height\s+Speed\s+Quick\s+Jump\s+#3\s+9\s+9\s+3\s+4\s+Defender\s+9\s+3\s+5\s+4/); // the legend spells out both
   await page.click('#undo');assert.equal((await q()).ableD,undefined);
   await page.click('#whose [data-v="able"]');await slide('tall',73);assert.deepEqual((await q()).able,{fast:9}); // back at the usual number: nothing to keep
   await page.click('#usual');assert.equal((await q()).able,undefined);

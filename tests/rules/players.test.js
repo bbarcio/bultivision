@@ -6,6 +6,9 @@ test('the differences are small and even out',()=>{for(const k of['fast','quick'
   for(const p of P.PLAYERS.map(P.athlete))assert.ok(Math.abs(p.fast-1)<.031&&Math.abs(p.quick-1)<.061)});
 test('both teams have the same seven, no two alike, and nobody guards their twin',()=>{
   for(const d of[false,true])assert.equal(new Set(all.map(i=>P.usual(i,d))).size,7);assert.equal(new Set(P.PLAYERS.map(P.code)).size,7);for(const i of all)assert.notEqual(P.usual(i),P.usual(i,true))});
+test('like guards like: no other set of matchups is closer',()=>{const v=p=>[...P.code(p)].map(Number),gap=(i,j)=>v(P.PLAYERS[i]).reduce((s,n,k)=>s+(n-v(P.PLAYERS[j])[k])**2,0);let best=1e9;
+  (function go(k,left,c){if(k===7)return void(best=Math.min(best,c));for(const j of left)if(j!==k)go(k+1,left.filter(z=>z!==j),c+gap(k,j))})(0,all,0);
+  assert.equal(P.GUARDS.reduce((s,j,i)=>s+gap(i,j),0),best);for(const i of all)assert.ok(gap(i,P.GUARDS[i])<=12)});
 test('the tallest reaches highest, the shortest lowest',()=>{const by=[...P.PLAYERS].sort((a,b)=>a.tall-b.tall),h=p=>P.athlete(p).high;for(const p of P.PLAYERS){assert.ok(h(p)<=h(by[6]));assert.ok(h(p)>=h(by[0]))}});
 test('every step of every slider counts',()=>{
   for(let n=1;n<9;n++){assert.ok(dash({fast:n+1},4)>dash({fast:n},4));assert.ok(dash({quick:n+1},.6)>dash({quick:n},.6));assert.ok(P.athlete({...SIX,spring:n+1}).high>P.athlete({...SIX,spring:n}).high)}
