@@ -2,6 +2,7 @@
    the first-person view, replays and the "who was open" check all agree. Nothing in rules/ touches the screen, sound or headset. */
 import {lookAt} from './dump.js';
 import {ultraStar} from './flight.js';
+import {hexLook, hexMoves, hexRefill} from './hex.js';
 import {clamp, hyp, rng} from './math.js';
 import {footwork, move} from './movement.js';
 import {athlete, numbers} from './players.js';
@@ -21,6 +22,7 @@ export class Rep{
     /* stack order, front to back, for your rotation rule */
     this.slots=this.o.map((q,i)=>i).filter(i=>this.o[i].role==='S').sort((a,b)=>this.o[a].y-this.o[b].y);
     this.slotPos=this.slots.map(i=>[this.o[i].x,this.o[i].y]);
+    if(play.hex)this.spots=this.o.filter((q,i)=>i!==this.T).map(q=>[q.x,q.y]);
     this.d=play.o.map((q,i)=>{
       const s=q.def||play.stance, st=s==='mixed'?(r()<(this.open?.5:.85)?'under':'deep'):s; // straight up: the marker guards the deep throw, so they mostly play under
       const D={who:athlete(numbers(play,i,true)),x:q.x,y:q.y,vx:0,vy:0,st,react:Math.round(play.react/1000*(.85+r()*.35)/TUNE.dt),cush:play.cushion*(.8+r()*.45),sway:r()*6.3};
@@ -55,6 +57,7 @@ export class Rep{
   }
   offense(){
     const T=this.o[this.T],busy=q=>q.st==='fake'||q.st==='go';
+    if(this.play.hex)hexMoves(this);
     const wait=[];
     this.o.forEach((q,i)=>{if(q.st!=='hold'||q.done||i===this.T)return;if(this.ready(this.play.o[i].cut)){if(q.want<0)q.want=this.t;wait.push(i)}});
     /* first to the space wins; if two go together, the deeper cutter waits */
@@ -75,7 +78,7 @@ export class Rep{
         else{this.run(q,q.x+q.ex*5,q.y+q.ey*5,TUNE.top);
           if(this.t-q.ext>TUNE.carryOn||q.x<1.5||q.x>FIELD.w-1.5){q.st='clear';q.t0=this.t;q.done=true;this.say('clear',i);this.rotate(i)}}}
       else if(q.st==='clear'){this.run(q,q.hx,q.hy,TUNE.top*.85,true);if(hyp(q.x-q.hx,q.y-q.hy)<.6)q.st='hold'}
-      else this.run(q,q.hx,q.hy,TUNE.jog,true);
+      else this.run(q,q.hx,q.hy,this.play.hex&&hyp(q.x-q.hx,q.y-q.hy)>3?TUNE.top*.85:TUNE.jog,true); // in hex, getting back into shape is urgent
     });
     /* personal space between teammates, and the 3-yard halo */
     const N=this.o.length;for(let a=0;a<N;a++)for(let b=a+1;b<N;b++){const p=this.o[a],q=this.o[b];if(a===this.T||b===this.T)continue;
@@ -84,7 +87,7 @@ export class Rep{
   }
   run(q,x,y,s,stop){move(q,clamp(x,1,FIELD.w-1),clamp(y,1,FIELD.len-1),s,stop)}
   /* back cutter clears to the middle of the back group; front two swap */
-  rotate(i){const s=this.slots,k=s.indexOf(i);if(k<0||s.length<4)return;
+  rotate(i){if(this.play.hex)return hexRefill(this);const s=this.slots,k=s.indexOf(i);if(k<0||s.length<4)return;
     if(k>=2){s.splice(k,1);s.splice(2,0,i)}else{const j=1-k;[s[k],s[j]]=[s[j],s[k]]}
     s.forEach((j,m)=>{this.o[j].hx=this.slotPos[m][0];this.o[j].hy=this.slotPos[m][1]})}
   defense(){
@@ -147,7 +150,7 @@ export class Rep{
   step(){
     if(this.result)return false;
     this.t+=TUNE.dt;this.i++;
-    for(const l of this.looks)if(l.at===this.i)l.went=lookAt(this,l.i);
+    for(const l of this.looks)if(l.at===this.i)l.went=(this.play.hex?hexLook:lookAt)(this,l.i);
     this.offense();this.defense();
     if(this.stall0===null){const M=this.d[this.T],T=this.o[this.T];if(hyp(M.x-T.x,M.y-T.y)<3.3)this.stall0=this.t} // the count starts once the marker is within ten feet
     if(this.stall0!==null)this.count=this.t-this.stall0;

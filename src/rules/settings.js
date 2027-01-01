@@ -44,6 +44,9 @@ export const TUNE={
   foreOut:.12,              // forehand: the disc's centre is this far out of the top of the controller (m)
   lever:.1,                 // the disc's centre is this far past your hand, so a wrist snap counts (m)
   spin:50,                  // how fast it spins at 31 mph (radians a second); harder throws spin faster
+  hexGap:12,                // hex: how far apart neighbours stand (yd)
+  hexBeat:.8,               // someone new may go this often (s)
+  hexCuts:2,                // but never more than this many at once
   lookWide:.4,              // look within this much of a dump and it counts (radians; .4 is about 23 degrees)
   lookFor:.25,              // for at least this long (s)
   lookReact:.2,             // and they start their cut this much later (s)

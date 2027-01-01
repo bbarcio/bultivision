@@ -16,5 +16,14 @@ export const PRESETS=[
   {n:4,role:'C',x:6,y:55,cut:{fake:null,to:[11,46],alt:[8,74],when:W('clear',6)}},
   {n:5,role:'C',x:15,y:55,cut:{fake:null,to:[14,46],alt:[16,76],when:W('clear',7)}},
   {n:6,role:'C',x:25,y:55,cut:{fake:null,to:[29,46],alt:[26,78],when:{k:'start'}}},
-  {n:7,role:'C',x:34,y:55,cut:{fake:null,to:[34,45],alt:[34,78],when:W('break',6)}}]}
+  {n:7,role:'C',x:34,y:55,cut:{fake:null,to:[34,45],alt:[34,78],when:W('break',6)}}]},
+ /* no set cuts: the players follow the rules in rules/hex.js */
+ {id:'hex',name:'Hex',hex:true,force:'flick',stance:'mixed',cushion:2.2,react:260,o:[
+  {n:1,role:'T',x:12,y:40},
+  {n:2,role:'D',x:22.5,y:34},
+  {n:3,role:'C',x:33,y:40},
+  {n:4,role:'C',x:22.5,y:46},
+  {n:5,role:'C',x:12,y:52},
+  {n:6,role:'C',x:22.5,y:58},
+  {n:7,role:'C',x:33,y:52}]}
 ];

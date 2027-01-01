@@ -13,10 +13,11 @@ export function validPlay(p){const pt=a=>Array.isArray(a)&&a.length===2&&a.every
     if(q.role==='T')delete q.cut;
     if(q.cut){const c=q.cut;if(!pt(c.to)||(c.fake&&!pt(c.fake))||(c.alt&&!pt(c.alt))||!c.when||!['start','break','clear','stall'].includes(c.when.k))return null}}
   return{id:String(p.id||'my-'+Date.now()).slice(0,40),name:String(p.name||'My play').slice(0,40),force:['backhand','straight'].includes(p.force)?p.force:'flick',
-    stance:['under','deep','mixed'].includes(p.stance)?p.stance:'mixed',cushion:clamp(+p.cushion||2.2,.5,6),react:clamp(+p.react||260,80,800),o:p.o}}
+    stance:['under','deep','mixed'].includes(p.stance)?p.stance:'mixed',cushion:clamp(+p.cushion||2.2,.5,6),react:clamp(+p.react||260,80,800),...(p.hex===true&&p.o.length===7?{hex:true}:{}),o:p.o}}
 /* saved copies of the built-in plays from before v0.5: move the dump back, unless you had moved him yourself */
 const newDump=p=>{const was={vert:{2:[24,36]},ho:{2:[29,38],3:[10,38]}}[p.id],now=PRESETS.find(q=>q.id===p.id);if(was)p.o.forEach((q,i)=>{const w=was[q.n],m=now.o.find(z=>z.n===q.n);if(w&&m&&q.role==='D'&&q.x===w[0]&&q.y===w[1])p.o[i]={...q,...copyOf(m)}})};
-try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&Array.isArray(s.lib)){const l=s.lib.map(validPlay).filter(Boolean);if(l.length){saved.lib=l;saved.cur=clamp(s.cur|0,0,l.length-1)}}saved.lib.forEach(newDump);if(s&&s.after==='one')saved.after='one';if(s&&s.layouts===false)saved.layouts=false}catch{}
+try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&Array.isArray(s.lib)){const l=s.lib.map(validPlay).filter(Boolean);if(l.length){saved.lib=l;saved.cur=clamp(s.cur|0,0,l.length-1)}}PRESETS.forEach((p,k)=>{if(saved.lib.some(q=>q.id===p.id))return;const at=Math.min(k,saved.lib.length);saved.lib.splice(at,0,copyOf(p));if(saved.cur>=at&&saved.lib.length>1)saved.cur++}); // a built-in play that's new since you last played
+  saved.lib.forEach(newDump);if(s&&s.after==='one')saved.after='one';if(s&&s.layouts===false)saved.layouts=false}catch{}
 export const P=()=>saved.lib[saved.cur], thr=()=>P().o.find(q=>q.role==='T');
 export const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({lib:saved.lib,cur:saved.cur,after:saved.after,layouts:saved.layouts}))}catch{}};
 export const keep=()=>{saved.undo.push(JSON.stringify([saved.cur,P()]));if(saved.undo.length>60)saved.undo.shift()};

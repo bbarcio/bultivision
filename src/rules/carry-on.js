@@ -1,9 +1,11 @@
 /* After a catch: the next stage of the possession. */
+import {hexOn} from './hex.js';
 import {clamp, hyp} from './math.js';
 
 /* After a catch: the catcher has the disc, the old thrower becomes the dump, and
    everyone else fills the nearest spot in the same formation around the new thrower. */
 export function carryOn(tpl,play,rep){
+  if(play.hex)return{play:hexOn(play,rep),init:startFrom(rep)};
   const i=rep.result.i,j=rep.T,T0=tpl.o.find(q=>q.role==='T'),X=clamp(rep.o[i].x,.6,39.4),Y=rep.o[i].y,cut=tpl.o.filter(q=>q.role==='S'||q.role==='C'),dump=tpl.o.filter(q=>q.role==='D');
   const deep=Math.max(10,...cut.map(q=>q.y-T0.y)),sq=clamp((104-Y)/deep,.25,1); // squeeze the stack near the end zone
   const mid=x=>clamp(x+(X-T0.x)*.25,2.5,37.5),up=y=>clamp(Y+(y-T0.y)*(y>T0.y?sq:1),2,107);
@@ -20,5 +22,6 @@ export function carryOn(tpl,play,rep){
   for(const[q,k]of to){const s=spot(q),r=o[k];r.role=q.role==='T'?'C':q.role;r.x=s.x;r.y=s.y;
     if(q.cut){const w={...q.cut.when},src=w.n!=null&&[...to].find(([p])=>p.n===w.n);if(w.n!=null)if(src)w.n=play.o[src[1]].n;else{w.k='start';delete w.n}
       r.cut={to:s.f(q.cut.to),alt:s.f(q.cut.alt),fake:s.f(q.cut.fake),when:w}}}
-  return{play:{...play,o},init:{o:rep.o.map(q=>({x:q.x,y:q.y,vx:q.vx,vy:q.vy})),d:rep.d.map(q=>({...q}))}};
+  return{play:{...play,o},init:startFrom(rep)};
 }
+const startFrom=rep=>({o:rep.o.map(q=>({x:q.x,y:q.y,vx:q.vx,vy:q.vy})),d:rep.d.map(q=>({...q}))});
