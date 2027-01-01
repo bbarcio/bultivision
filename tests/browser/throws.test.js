@@ -18,7 +18,7 @@ const SWINGS=[
   ['flick high, palm up',null,{v:6,from:[.45,1.75,0]}],
   ['flick high across, palm up',null,{v:6,from:[-.2,1.4,0]}],
   ['flick low',null,{v:6,from:[.5,.5,0]}],
-  ['backhand, left, palm down',null,{v:6,b:[1],from:[-.4,1.3,0],roll:rad(170)}],
+  ['backhand, left, palm up',null,{v:6,b:[1],from:[-.4,1.3,0]}],
   ['inside-out 25, handle out',null,{v:7,B:roll(FLICK,rad(-25))}],
   ['inside-out 25, handle 45',null,{v:7,B:turn(roll(FLICK,rad(-25)),rad(45))}],
   ['outside-in 25, handle 45',null,{v:7,B:turn(roll(FLICK,rad(25)),rad(45))}]];

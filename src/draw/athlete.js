@@ -12,7 +12,7 @@ import {V3, smooth} from './vectors.js';
      hips = which way a defender's hips face; mark, arm = they are the marker, hands this high
      ready = 0 to 1, in the play and set to move: standing still, they wait in a crouch on their toes
      reach = a spot their hands go to; dive = 0 to 1, how far into a dive
-     grab = making the catch: {p: where it's caught, m: 0 to 1 as it arrives, hang: 1 in the air to 0 landed}; hands = filled in with where their hands end up */
+     grab = making the catch: {p: where it's caught, way: which way that is from them, m: 0 to 1 as it arrives, hang: 1 in the air to 0 landed, run: the throw}; hands = filled in with where their hands end up */
 export function person(id, x, z, vx, vz, look, kit, number, o) {
   const tall = o.tall || 1, feet = [x, z];
   if (tall !== 1) o = atModeledHeight(o, feet, tall);
@@ -21,7 +21,8 @@ export function person(id, x, z, vx, vz, look, kit, number, o) {
   B.legs = [-1, 1].map(side => leg(side, B, o));
   B.hd = B.at(B.chestF + .06 + B.run * .03, 0, B.sh + .225);
   if (o.dive) B.nod = 1.05 * smooth(o.dive); // chin up on a dive, eyes on the disc
-  const arm = o.grab ? catchingArm : o.dive ? divingArm : o.reach ? reachingArm : o.mark ? markingArm : runningArm;
+  const arm = o.dive ? divingArm : o.mark ? markingArm : reachingArm;
+  if (arm === reachingArm) watchDisc(id, B, o);
   B.arms = [-1, 1].map(side => {
     const shoulder = B.at(B.chestF, side * .21, B.sh), [elbow, hand] = arm(side, shoulder, B, o);
     if (o.grab && o.hands) o.hands.push(hand);
@@ -44,12 +45,12 @@ function backToTheirHeight(o, [x, z], tall) {
 /* Hips, chest and shoulders: f = the way they face, r = their right, at(forward, right, up) = a spot on their body */
 function stance(id, x, z, v, look, o) {
   const speed = hyp(...v), run = clamp(speed / 6, 0, 1), {ahead, aside} = turnHips(id, x, z, v, speed, run, look, o);
-  const a = scene.yaws[id], ph = scene.phases[id], f = [Math.sin(a), 0, -Math.cos(a)], r = [Math.cos(a), 0, Math.sin(a)];
+  const catching = o.grab && faceCatch(scene.yaws[id], o.grab, o.dt), a = scene.yaws[id] + (catching ? catching.turn : 0), ph = scene.phases[id], f = [Math.sin(a), 0, -Math.cos(a)], r = [Math.cos(a), 0, Math.sin(a)];
   const lean = run * .22 * Math.max(.5, ahead) + (o.mark ? .12 : 0), tilt = leanIntoCuts(id, o), crouch = crouching(speed, o), push = hyp(...tilt), sink = clamp((push - .1) * .5, 0, .14);
   let dip = sink + (o.mark ? markPose(o.arm).dip : .02 + run * .05 + Math.abs(Math.sin(ph)) * run * .05) + .15 * crouch, bend = .16 * crouch, air = 0;
-  if (o.grab) { const step = stepToDisc(o.grab, x, z, f, lean, dip); ({x, z, air} = step); dip += step.low; bend += step.bend }
+  if (o.grab) { const step = stepToDisc(o.grab, catching.from, x, z, f, lean, dip); ({x, z, air} = step); dip += step.low; bend += step.bend }
   const hip = .96 - dip, at = (F_, R_, U) => [x + f[0] * F_ + r[0] * R_ + tilt[0] * (U - .6), U + air, z + f[2] * F_ + r[2] * R_ + tilt[1] * (U - .6)];
-  return {x, z, f, r, at, run, ph, aside, push, crouch, hip, sh: hip + .50, chestF: lean * .55 + bend, squat: o.mark || o.grab && bend > .05};
+  return {x, z, a, f, r, at, run, ph, aside, push, crouch, hip, sh: hip + .50, chestF: lean * .55 + bend, squat: o.mark || o.grab && bend > .05};
 }
 
 /* How far down they are in an athletic stance, 0 to 1. It fades as they start to run. */
@@ -76,12 +77,20 @@ function leanIntoCuts(id, o) {
   return o.grab ? tilt.map(v => v * (1 - o.grab.m)) : tilt;
 }
 
-/* Making the catch: step in until the disc is within reach, crouch for a low one, jump for a high one. */
-function stepToDisc(grab, x, z, f, lean, dip) {
+/* Making the catch, they turn toward the disc, but nobody can spin right round at a run. turn = how far their shoulders come round, from = which way the disc is from them once they've stepped in: always in front. */
+function faceCatch(yaw, {way, m, run}, dt) {
+  let to = hyp(...way) > .05 ? angle(Math.atan2(way[0], -way[1]), yaw) : 0;
+  const was = run.off ?? to, same = to + Math.PI * 2 * Math.round((was - to) / Math.PI / 2); if (Math.abs(same) < 4) to = same; // right behind them: stay with the same shoulder
+  const most = Math.abs(dt) * 6, off = run.off = was + clamp(to - was, -most, most); // and come round smoothly
+  const turn = Math.sign(off) * clamp(Math.abs(off) - .6, 0, 1.2), left = off - turn;
+  return {turn: turn * smooth(m), from: yaw + turn + clamp(left, -.6, .6)};
+}
+/* Then they step to just behind the disc, crouch for a low one, and jump for a high one. */
+function stepToDisc(grab, from, x, z, f, lean, dip) {
   const h = grab.p[1], shoulder = 1.46 - dip, w = h > 1.75 ? .2 : .3, v = Math.sqrt(.5 * .5 - w * w), low = clamp(shoulder - v - h, 0, .62) * grab.arm;
   grab.rise = Math.max(0, h - v - shoulder);
-  const chest = lean * .55 + low * .5, X = grab.p[0] - x - f[0] * chest, Z = grab.p[2] - z - f[2] * chest, l = hyp(X, Z), k = l > w ? (1 - w / l) * grab.m * grab.m * (3 - 2 * grab.m) : 0;
-  x += X * k; z += Z * k; grab.at = [x, z];
+  const chest = lean * .55 + low * .5, k = smooth(grab.m);
+  x += (grab.p[0] - Math.sin(from) * w - f[0] * chest - x) * k; z += (grab.p[2] + Math.cos(from) * w - f[2] * chest - z) * k; grab.at = [x, z];
   return {x, z, low: low * grab.m, bend: low * .5 * grab.m, air: grab.rise * grab.m * (2 - grab.m) * grab.hang};
 }
 
@@ -120,15 +129,28 @@ function markingArm(side, S, {at, chestF, sh}, o) {
   const w = Math.sin(o.t * 3.1 + side) * .03, up = clamp(o.arm - sh + w, -.52, .52), out = Math.sqrt(.60 * .60 - up * up);
   return [at(chestF + .05, side * (.21 + out * .52), sh + up * .45 - .04), at(chestF + .14, side * (.21 + out), sh + up)];
 }
-function reachingArm(side, S, {r}, o) {
-  const d = [o.reach[0] - S[0], o.reach[1] - S[1], o.reach[2] - S[2]], l = hyp(...d) || 1, q = Math.min(l, .58), hand = [S[0] + d[0] / l * q, S[1] + d[1] / l * q, S[2] + d[2] / l * q];
-  return [[(S[0] + hand[0]) / 2 + r[0] * side * .06, (S[1] + hand[1]) / 2 - .05, (S[2] + hand[2]) / 2 + r[2] * side * .06], hand];
+/* How far their arms are up for the disc, 0 to 1, and where their head turns. Arms take a moment to go up and come down, and nobody reaches for a disc behind their back. */
+function watchDisc(id, B, o) {
+  const R = scene.reaches[id] ||= {up: 0, aim: []}, {grab, reach} = o;
+  const off = reach ? angle(Math.atan2(reach[0] - B.x, -(reach[2] - B.z)), B.a) : 0, seen = 1 - smooth(clamp((Math.abs(off) - 1.5) / 1, 0, 1)), now = grab ? smooth(grab.m) * grab.arm : 0;
+  const want = grab ? now : reach ? seen : 0, most = Math.abs(o.dt) * 6;
+  R.up = Math.max(now, R.up + clamp(want - R.up, -most, most));
+  B.reach = R; B.turn = clamp(off, -1.2, 1.2) * seen * R.up;
 }
-/* from a running arm to both hands on the disc */
-function catchingArm(side, S, B, o) {
-  const {r} = B, {grab, reach} = o, from = runningHand(side, B), q = smooth(grab.m) * grab.arm, to = [reach[0] + r[0] * side * .12, reach[1] - grab.rise * (1 - grab.hang), reach[2] + r[2] * side * .12];
-  const d = to.map((v, i) => v - S[i]), l = hyp(...d) || 1, L = Math.min(l, .58), hand = S.map((v, i) => from[i] + (v + d[i] / l * L - from[i]) * q), bow = slack(S, hand);
-  return [S.map((v, i) => (v + hand[i]) / 2 + r[i] * side * bow * .5 - (i === 1 ? bow * .85 : 0)), hand];
+/* from a running arm to a hand on the disc */
+function reachingArm(side, S, B, o) {
+  const {f, r, reach: R} = B, {grab, reach} = o, up = smooth(R.up), [elbow, from] = runningArm(side, S, B);
+  if (reach) R.aim[side] = armTo(side, B, [reach[0] + r[0] * side * .12 - S[0], reach[1] - (grab ? grab.rise * (1 - grab.hang) : 0) - S[1], reach[2] + r[2] * side * .12 - S[2]]);
+  if (!up || !R.aim[side]) return [elbow, from];
+  const [ahead, rise, out] = R.aim[side], aim = [f[0] * ahead + r[0] * out, rise, f[2] * ahead + r[2] * out];
+  const hand = S.map((v, i) => from[i] + (v + aim[i] - from[i]) * up), bow = slack(S, hand), bent = Math.min(1, up * 4);
+  return [S.map((v, i) => elbow[i] + ((v + hand[i]) / 2 + r[i] * side * bow * .5 - (i === 1 ? bow * .85 : 0) - elbow[i]) * bent), hand];
+}
+/* the most an arm can do toward something d away from the shoulder: out to the side or across the chest, never back behind. Gives back how far ahead, up and right of the shoulder the hand goes */
+function armTo(side, {f, r}, d) {
+  const out = side * Math.atan2(d[0] * r[0] + d[2] * r[2], d[0] * f[0] + d[2] * f[2]), a = side * clamp(out, -1.1, 1.5), flat = hyp(d[0], d[2]) * (1 - smooth(clamp((Math.abs(out) - 2) / 1, 0, 1)));
+  const to = [Math.cos(a) * flat, d[1], Math.sin(a) * flat], l = hyp(...to) || 1, L = Math.min(l, .58);
+  return to.map(v => v / l * L);
 }
 /* both arms go straight out in front and stay there as the body tips under them */
 function divingArm(side, S, B, o) {

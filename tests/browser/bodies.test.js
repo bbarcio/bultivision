@@ -23,3 +23,15 @@ test('players wait for the play in an athletic stance, and run out of it',async 
   assert.ok(r.ready.knee>40&&r.ready.knee<90,`knees bent ${r.ready.knee.toFixed(0)} degrees`);assert.ok(r.ready.feet>.35,`feet ${r.ready.feet.toFixed(2)} m apart`);assert.ok(r.ready.hip<r.relaxed.hip-.1,'hips drop');
   assert.deepEqual(r.running,r.runningOnly,'the stance is gone at a run');
 });
+test('nobody catches or blocks behind their own back, and arms never snap into place',async t=>{
+  const g=await open(t,{size:[240,160],seed:11});
+  const r=await g.page.evaluate(async()=>{const{scene}=await import('./src/draw/scene.js'),{world}=await import('./src/draw/world.js'),F=FV.F,ARM=8;FV.TUNE.layouts=0;let behind=0,jump=0,decided=0;
+    for(let n=0;n<60;n++){FV.newRep();F.mode='live';F.t=1+(n%8)*.8;F.run=null;const T=F.play.o.find(q=>q.role==='T');
+      if(n%3)FV.throwAt({i:1+n%6});else FV.throwAt({x:6+(n*7)%30,y:T.y+10+(n*5)%22});if(!F.run||!['catch','dblock'].includes(F.run.result.kind))continue;decided++;let before=null;
+      for(F.t=Math.max(0,F.run.hit-1.2);F.t<Math.min(F.run.t,F.run.hit+.7);F.t+=1/72){world(1/72);const now=[];
+        for(const{m,u}of scene.CAST)for(const a of[ARM,ARM+1]){const k=a*16,l=Math.hypot(u[140],u[142])||1,ahead=((u[k+8]-u[k])*u[140]+(u[k+10]-u[k+2])*u[142])/l; // how far the hand is in front of the shoulder
+          if(u[k+9]>u[k+1]-.1)behind=Math.max(behind,-ahead);now.push([m,u[k+8],u[k+9],u[k+10]])}
+        before?.forEach((w,i)=>{const v=now[i];if(v&&v[0]===w[0])jump=Math.max(jump,Math.hypot(v[1]-w[1],v[2]-w[2],v[3]-w[3]))});before=now}}
+    return{behind,jump,decided}});
+  assert.ok(r.decided>25);assert.ok(r.behind<.1,`a raised hand was ${(r.behind*100).toFixed(0)} cm behind the shoulder`);assert.ok(r.jump<.35,`a hand jumped ${(r.jump*100).toFixed(0)} cm in one picture`);
+});

@@ -2,13 +2,13 @@
 const test=require('node:test'),{open,assert}=require('./harness');
 const twist=([X,Y,Z],deg)=>{const a=deg/57.3,c=Math.cos(a),s=Math.sin(a);return[X.map((v,i)=>v*c+Y[i]*s),Y.map((v,i)=>v*c-X[i]*s),Z]};
 const FORE=[[0,-1,0],[0,0,1],[-1,0,0]],        // palm up, handle out to the right
-  ALONG=twist([[0,1,0],[1,0,0],[0,0,-1]],26.6), // backhand, palm down, arm across the body, handle along the throw
-  ACROSS=twist([[0,1,0],[0,0,1],[1,0,0]],26.6); // backhand, arm reaching out, handle across the throw
+  ALONG=twist([[0,1,0],[1,0,0],[0,0,-1]],206.6), // backhand, palm up, handle along the throw
+  ACROSS=twist([[0,1,0],[0,0,1],[1,0,0]],206.6); // backhand, palm up, handle across the throw
 test('the disc in your hand turns with it, all the way round, in both grips',async t=>{
   const g=await open(t,{vr:true});
   for(const[grip,hand]of[['fore',FORE],['back',ALONG],['back',ACROSS]]){
     const tops=await g.page.evaluate(([grip,hands])=>hands.map(B=>Array.from(FV.discPose([...B[0],0,...B[1],0,...B[2],0,0,1,0,1],grip).slice(4,7))),[grip,Array.from({length:72},(_,k)=>twist(hand,k*5))]);
-    assert.ok(tops[0][1]>.999,`${grip}: flat when you hold it level`);
+    assert.ok(hand[0][1]<-.8&&tops[0][1]>.999,`${grip}: palm up, the disc is flat and right side up`);
     tops.forEach((v,k)=>{const w=tops[(k+1)%72],step=Math.acos(Math.min(1,v[0]*w[0]+v[1]*w[1]+v[2]*w[2]))*57.3;assert.ok(Math.abs(step-5)<.1,`${grip}: 5 degrees of twist at ${k*5} moved the disc ${step.toFixed(1)}`)})}
 });
 test('a twisted disc flies the way it looks, and a level one still flies flat',async t=>{

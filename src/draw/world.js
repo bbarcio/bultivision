@@ -75,7 +75,7 @@ function grabNow({dive, last, since, at, K, N, T}, dt) {
   R.down = since < -1e-6 ? 0 : res.kind === 'dblock' ? Math.min(1, since / .35) : Math.min(1, (R.down || 0) + dt / .35);
   if (!m) return null;
   const dx = since > 0 ? at(q) - last[q] : 0, dy = since > 0 ? at(q + 1) - last[q + 1] : 0;
-  return {who, p: [(last[K] + dx - T.x) * YD, last[K + 2] * YD, -(last[K + 1] + dy - T.y) * YD], m, hang: 1 - R.down * R.down, off, arm: off ? clamp(1 - since / .4, 0, 1) : 1};
+  return {who, run: R, way: [last[K] - last[q], -(last[K + 1] - last[q + 1])], p: [(last[K] + dx - T.x) * YD, last[K + 2] * YD, -(last[K + 1] + dy - T.y) * YD], m, hang: 1 - R.down * R.down, off, arm: off ? clamp(1 - since / .4, 0, 1) : 1};
 }
 
 /* how hard they're pushing, and where they're about to go */

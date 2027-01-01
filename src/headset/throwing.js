@@ -22,12 +22,12 @@ export function rememberHand(c, head, t) {
 export const isDown=(b,was,firm)=>!!b&&(b.value>0?b.value>(was?.35:firm?.9:.55):!!b.pressed);
 /* The disc in your hand, g = palm pose (z runs along the handle, x out of the back of the hand, y back up the arm). It's glued there: however the hand turns, the disc turns with it.
    The handle lies along the rim. Forehand: the disc comes out of the top (thumb end) of the controller, and it's flat with the palm up.
-   Backhand: it sits in front of the fingers, and it's flat with the palm down and the wrist cocked back a little, the way a hand holds a bar. */
+   Backhand: it sits in front of the fingers, and it's flat with the palm up, fingers under the disc and a little higher than the wrist. */
 const axes = g => [0, 4, 8].map(k => [g[k], g[k + 1], g[k + 2]]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const COCKED = 26.6 / 57.3; // how far back: raise it if a level backhand looks tipped down at the far edge
+const COCKED = 26.6 / 57.3; // how much higher the fingers are: change it if a backhand that feels flat looks tipped
 export function discPose(g, grip) {
   const [X, Y, Z] = axes(g), fore = grip === 'fore', s = Math.sin(COCKED), c = Math.cos(COCKED);
-  const top = fore ? X.map(v => -v) : X.map((v, i) => v * c - Y[i] * s), center = fore ? Z.map(v => -v * TUNE.foreOut) : Y.map((v, i) => (-v * c - X[i] * s) * .11);
+  const top = fore ? X.map(v => -v) : X.map((v, i) => Y[i] * s - v * c), center = fore ? Z.map(v => -v * TUNE.foreOut) : Y.map((v, i) => (-v * c - X[i] * s) * .11);
   return new Float32Array([...cross(top, Z), 0, ...top, 0, ...Z, 0, ...center.map((v, i) => g[12 + i] + v), 1]);
 }
 /* A forehand as it flies: level = the disc's top if only the handle's slope counted, lean = how much twisting the handle tips that top over, and which way */
