@@ -49,7 +49,7 @@ textarea{width:100%;min-height:64px;margin-top:8px;font-size:16px;-webkit-user-s
   <div id="sel" class="card" hidden></div>
   <div class="card">
    <div class="f"><span>Play</span><select id="which" aria-label="Play"></select></div>
-   <div class="f"><span>Force</span><div class="seg" id="force"><button data-v="flick">Flick</button><button data-v="backhand">Backhand</button></div></div>
+   <div class="f"><span>Force</span><div class="seg" id="force"><button data-v="flick">Flick</button><button data-v="backhand">Backhand</button><button data-v="straight">Straight up</button></div></div>
    <div class="f"><span>Defenders</span><div class="seg" id="stance"><button data-v="under">Under</button><button data-v="deep">Deep</button><button data-v="mixed">Mixed</button></div></div>
    <div class="f"><span>Reactions</span><div class="seg" id="react"><button data-v="160">Quick</button><button data-v="260">Normal</button><button data-v="400">Slow</button></div></div>
    <div class="f"><span>After a catch</span><div class="seg" id="after"><button data-v="go">Keep going</button><button data-v="one">One read</button></div></div>
@@ -83,7 +83,7 @@ textarea{width:100%;min-height:64px;margin-top:8px;font-size:16px;-webkit-user-s
 </section>
 <script>
 {'use strict';
-const VERSION='v0.11'; // shown on the start page and the VR menu: change it with every release
+const VERSION='v0.12'; // shown on the start page and the VR menu: change it with every release
 /* ===== 1. ENGINE =====================================================
    Everything is in yards. x runs 0..40 across the field, y runs 0..110
    (goal lines at 20 and 90). The offense always attacks toward higher y.
@@ -130,7 +130,7 @@ const TUNE={
 };
 const FIELD={w:40,len:110,g0:20,g1:90};
 const clamp=(v,a,b)=>v<a?a:v>b?b:v, hyp=Math.hypot;
-const openSide=p=>p.force==='flick'?1:-1;
+const openSide=p=>p.force==='flick'?1:p.force==='backhand'?-1:0; // which side the defense leaves open: 1 right, -1 left, 0 neither (straight up)
 function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 
 /* speed-limited, momentum-carrying movement: the reason a plant costs time */
@@ -172,7 +172,7 @@ class Rep{
     this.slots=this.o.map((q,i)=>i).filter(i=>this.o[i].role==='S').sort((a,b)=>this.o[a].y-this.o[b].y);
     this.slotPos=this.slots.map(i=>[this.o[i].x,this.o[i].y]);
     this.d=play.o.map((q,i)=>{
-      const s=q.def||play.stance, st=s==='mixed'?(r()<.5?'under':'deep'):s;
+      const s=q.def||play.stance, st=s==='mixed'?(r()<(this.open?.5:.85)?'under':'deep'):s; // straight up: the marker guards the deep throw, so they mostly play under
       const D={x:q.x,y:q.y,vx:0,vy:0,st,react:Math.round(play.react/1000*(.85+r()*.35)/TUNE.dt),cush:play.cushion*(.8+r()*.45),sway:r()*6.3};
       const g=this.guard(i,D,q.x,q.y,0,0);D.x=g[0];D.y=g[1];return D});
     /* carrying on after a catch: everyone starts where they are, at the speed they had */
@@ -368,7 +368,7 @@ function validPlay(p){const pt=a=>Array.isArray(a)&&a.length===2&&a.every(num);
   const ns=new Set();for(const q of p.o){if(!num(q.x)||!num(q.y)||!(q.n>=1&&q.n<=99)||ns.has(q.n)||!'TDSC'.includes(q.role))return null;ns.add(q.n);
     if(q.role==='T')delete q.cut;
     if(q.cut){const c=q.cut;if(!pt(c.to)||(c.fake&&!pt(c.fake))||(c.alt&&!pt(c.alt))||!c.when||!['start','break','clear','stall'].includes(c.when.k))return null}}
-  return{id:String(p.id||'my-'+Date.now()).slice(0,40),name:String(p.name||'My play').slice(0,40),force:p.force==='backhand'?'backhand':'flick',
+  return{id:String(p.id||'my-'+Date.now()).slice(0,40),name:String(p.name||'My play').slice(0,40),force:['backhand','straight'].includes(p.force)?p.force:'flick',
     stance:['under','deep','mixed'].includes(p.stance)?p.stance:'mixed',cushion:clamp(+p.cushion||2.2,.5,6),react:clamp(+p.react||260,80,800),o:p.o}}
 /* saved copies of the built-in plays from before v0.5: move the dump back, unless you had moved him yourself */
 const newDump=p=>{const was={vert:{2:[24,36]},ho:{2:[29,38],3:[10,38]}}[p.id],now=PRESETS.find(q=>q.id===p.id);if(was)p.o.forEach((q,i)=>{const w=was[q.n],m=now.o.find(z=>z.n===q.n);if(w&&m&&q.role==='D'&&q.x===w[0]&&q.y===w[1])p.o[i]={...q,...copyOf(m)}})};
@@ -453,7 +453,7 @@ function panel(){
    <div class="row"><button id="eyes">See it as #${q.n}</button><button id="eyesD">As their defender</button></div>`);
 }
 $('sel').addEventListener('change',e=>{if(e.target.id!=='when')return;keep();const q=P().o.find(q=>q.n===B.sel),[k,v]=e.target.value.split(':');
-  if(k==='none')delete q.cut;else{if(!q.cut)q.cut={fake:null,to:[clamp(q.x+8*openSide(P()),2,38),clamp(q.y-6,2,108)],alt:null};q.cut.when=k==='start'?{k}:k==='stall'?{k,s:+v}:{k,n:+v}}changed()});
+  if(k==='none')delete q.cut;else{if(!q.cut)q.cut={fake:null,to:[clamp(q.x+8*(openSide(P())||1),2,38),clamp(q.y-6,2,108)],alt:null};q.cut.when=k==='start'?{k}:k==='stall'?{k,s:+v}:{k,n:+v}}changed()});
 $('sel').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const q=P().o.find(q=>q.n===B.sel),i=P().o.indexOf(q);
   if(b.id==='eyes')return enter(i);if(b.id==='eyesD')return enter(i+P().o.length);
   const g=b.parentElement.id,v=b.dataset.v;if(g==='def'){keep();if(v)q.def=v;else delete q.def;changed()}
@@ -463,7 +463,7 @@ for(const k of['force','stance','react'])$(k).onclick=e=>{const v=e.target.datas
 $('after').onclick=e=>{if(e.target.dataset.v){after=e.target.dataset.v;save();panel()}};
 $('which').onchange=e=>{cur=+e.target.value;B.sel=0;frameY();changed()};
 $('undo').onclick=()=>{const u=undo.pop();if(!u)return;const[i,p]=JSON.parse(u);if(i<lib.length&&lib[i].id===p.id){lib[i]=p;cur=i;frameY()}changed()};
-$('mirror').onclick=()=>{keep();const m=v=>40-v;P().o.forEach(q=>{q.x=m(q.x);if(q.cut)for(const k of['to','fake','alt'])if(q.cut[k])q.cut[k][0]=m(q.cut[k][0])});P().force=P().force==='flick'?'backhand':'flick';changed()};
+$('mirror').onclick=()=>{keep();const m=v=>40-v;P().o.forEach(q=>{q.x=m(q.x);if(q.cut)for(const k of['to','fake','alt'])if(q.cut[k])q.cut[k][0]=m(q.cut[k][0])});P().force={flick:'backhand',backhand:'flick'}[P().force]||P().force;changed()};
 $('look').onclick=()=>{B.seed=1+(Math.random()*1e6|0);changed()};
 $('name').oninput=e=>{P().name=e.target.value||'Untitled';save()};$('name').onchange=panel;
 $('dup').onclick=()=>{const c=copyOf(P());c.id='my-'+Date.now();c.name=(c.name+' copy').slice(0,40);lib.push(c);cur=lib.length-1;undo=[];changed();say('Duplicated. You\u2019re editing the copy.')};
@@ -550,12 +550,15 @@ function chart(c,x,y,w,h,fs){const O=F.play.o,rows=O.map((q,i)=>i).filter(i=>O[i
   c.textAlign='center';c.fillStyle='#b9cdbd';const by=y+h-fs*.6;for(let s=0;s<=10;s+=2)c.fillText(s?s+' s':'0',X(s),by);
   if(r&&r.thrown!=null){const q=X(r.thrown);c.strokeStyle='#ffd866';c.lineWidth=fs*.18;c.beginPath();c.moveTo(q,y);c.lineTo(q,y+h-fs*1.4);c.stroke()}}
 function drawReportCanvas(){const c=$('rc'),r=c.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);c.width=r.width*d;c.height=r.height*d;const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);chart(g,0,0,r.width,r.height,15)}
-function replay(){F.party=null;F.mode='replay';F.slow=.5;F.t=Math.max(0,(F.run?.thrown??3)-2.5);F.paused=false;$('rep').hidden=true;hud()}
-function pauseF(){if(F.mode==='report')return;F.paused=!F.paused;hud()}
+function replay(){F.party=null;F.mode='replay';F.slow=.5;F.t=Math.max(0,(F.run?.thrown??3)-2.5);F.paused=false;$('rep').hidden=true;F.panelAt=null;panelDirty=true;hud()}
+function pauseF(){if(F.mode==='report')return;if(xr&&F.mode==='replay'&&F.paused&&F.t>=(F.run||F.sc.rep).t-.01)return replay();F.paused=!F.paused;hud()}
 let lastCount=0;
 const stallAt=()=>{const s=(F.run||F.sc.rep).stall0;return s==null?0:Math.max(0,F.t-s)};
 function stepFP(dt){
   const s=performance.now();while(!F.sc.done&&performance.now()-s<(F.mode==='ready'?8:2.5))scoutSome(F.sc,1);
+  F.moved=0;
+  if(xr&&F.mode==='replay'){const end=(F.run||F.sc.rep).t,was=F.t,v=F.scrub; // the stick winds the play back and forward; it stays where you let go
+    if(F.blink<9)F.blink+=dt;if(v){F.paused=true;F.t=clamp(F.t+v*Math.abs(v)*3*dt,0,end);F.moved=Math.abs(F.t-was)}else if(!F.paused&&(F.t+=dt*F.slow)>=end){F.t=end;F.paused=true}return}
   if(F.paused||F.mode==='report')return;
   if(F.hold>0)F.hold-=dt;
   if(F.mode==='ready'){F.wait-=dt;if(F.wait<=0){F.mode='live';lastCount=0;hud()}return}
@@ -565,8 +568,8 @@ function stepFP(dt){
   if(F.seat==null&&F.mode!=='replay'&&!xr){F.piv+=clamp(F.want-F.piv,-dt*4.5,dt*4.5)}
   if(F.prac){if(F.run&&(F.t+=dt)>=F.run.t){F.t=F.run.t;if((F.prac.wait-=dt)<=0){F.run=null;F.t=0;F.mode='live'}}return}
   if(F.mode==='live'&&F.seat==null){const p=F.piv;if(xr)marker(dt,F.body||[0,0],F.hand||[.3,.3],F.handH||1.1);else marker(dt,[p*.68,0],[p*TUNE.lunge,.1+Math.abs(p)*.25],1.1)}
-  F.t+=dt*F.slow;const end=(F.run||F.sc.rep).t,c=Math.min(10,Math.floor(stallAt()));
-  if(F.mode==='live'&&c!==lastCount){lastCount=c;if(F.seat==null)snd('tick')}
+  F.t+=dt*F.slow;const end=(F.run||F.sc.rep).t,c=Math.min(10,Math.ceil(stallAt()));
+  if(F.mode==='live'&&c!==lastCount){lastCount=c;if(c&&F.seat==null)callStall(c)}
   if(F.t>=end){F.t=end;if(!(F.hold>0))finishRep()}}
 
 /* ---- practice field (headset only): no defenders, the numbers for every throw, and calibration ---- */
@@ -612,21 +615,26 @@ function pracPanel(g,ft){const P=F.prac,c=P.cal,q=P.log[0],side=(v,u)=>Math.abs(
   ft(32);g.fillStyle='#ffd866';g.fillText(`Lower button (A, X): ${c?'take back the last throw':'calibrate'}     Upper (B, Y): ${c?'stop':'menu'}`,44,646);if(!c&&armFit)g.fillText('Left grip: clear calibration',44,690)}
 
 /* ---- sound ---- */
-let au=null;function ac(){try{au=au||new(window.AudioContext||window.webkitAudioContext)();au.resume();if(!crowd){crowd=0;mixCrowd().then(b=>crowd=b,()=>{})}}catch{}}
-/* a crowd made of separate voices, each a buzz shaped by a mouth ("yeah", "woo"), plus some clapping. Mixed once, ahead of time, so it costs nothing during play. */
+let au=null;function ac(){try{au=au||new(window.AudioContext||window.webkitAudioContext)();au.resume();if(!primed&&talk){primed=true;const u=new SpeechSynthesisUtterance(' ');u.volume=0;talk.speak(u)}if(!crowd){crowd=0;mixCrowd().then(b=>crowd=b,()=>{})}}catch{}}
+/* one big crowd roar: many voices each holding an open "ahh" or "ohh", so nobody says a word, blurred together by a stadium echo, with applause underneath.
+   It swells, holds and fades. Mixed once, ahead of time, so it costs nothing during play. */
 let crowd=null;
-async function mixCrowd(){const R=au.sampleRate,L=5,c=new OfflineAudioContext(1,R*L,R),rnd=(a,b)=>a+Math.random()*(b-a),out=c.createBiquadFilter();out.type='lowpass';out.frequency.value=4200;out.connect(c.destination);
-  for(let k=0;k<44;k++){const woo=k%3===0,s=k<16?rnd(.02,.3):rnd(.2,2.9),d=Math.min(rnd(.8,2),L-s-.1),f=k%2?rnd(230,400):rnd(125,210),o=c.createOscillator(),e=c.createGain(),v=c.createOscillator(),vg=c.createGain(),top=f*(woo?1.7:1.3);
-    o.type='sawtooth';o.frequency.setValueAtTime(f,s);o.frequency.exponentialRampToValueAtTime(top,s+d*.3);o.frequency.setValueAtTime(top,s+d*.55);o.frequency.exponentialRampToValueAtTime(f*.85,s+d);
-    v.frequency.value=rnd(4.5,7);vg.gain.value=f*.025;v.connect(vg).connect(o.frequency);
-    const g=rnd(.4,1);e.gain.setValueAtTime(.0001,s);e.gain.exponentialRampToValueAtTime(g,s+.09);e.gain.setValueAtTime(g,s+d*.55);e.gain.exponentialRampToValueAtTime(.0001,s+d);
-    const size=(k%2?1.15:1)*rnd(.93,1.07);for(const[a,z,q,m]of woo?[[330,420,5,1],[800,950,7,.35],[2300,2300,9,.08]]:[[480,760,5,1],[1800,1250,8,.5],[2600,2600,9,.18]]){const p=c.createBiquadFilter(),h=c.createGain();p.type='bandpass';p.Q.value=q;p.frequency.setValueAtTime(a*size,s);p.frequency.linearRampToValueAtTime(z*size,s+d*.35);h.gain.value=m;o.connect(p).connect(h).connect(e)}
-    e.connect(out);for(const n of[o,v]){n.start(s);n.stop(s+d)}}
-  const cb=c.createBuffer(1,R*L,R),x=cb.getChannelData(0);for(let k=0;k<9;k++){const step=rnd(.2,.27),w=rnd(.35,.7);for(let t=rnd(.3,.9);t<L-.8;t+=step*rnd(.93,1.07)){const i0=t*R|0,g=w*(t>3?(L-.8-t)/1.2:1);for(let i=0;i<R*.03;i++)x[i0+i]+=(Math.random()*2-1)*g*Math.exp(-i/R/.006)}}
-  const cs=c.createBufferSource(),cf=c.createBiquadFilter(),cg=c.createGain();cs.buffer=cb;cf.type='bandpass';cf.frequency.value=1300;cf.Q.value=1.3;cg.gain.value=.55;cs.connect(cf).connect(cg).connect(out);cs.start();
-  const b=await c.startRendering(),y=b.getChannelData(0);let m=0;for(const q of y)m=Math.max(m,Math.abs(q));for(let i=0;i<y.length;i++)y[i]*=.7/m;return b}
+async function mixCrowd(){const R=au.sampleRate,L=5.5,c=new OfflineAudioContext(1,R*L,R),rnd=(a,b)=>a+Math.random()*(b-a),mix=c.createGain(),swell=c.createGain(),low=c.createBiquadFilter(),echo=c.createConvolver(),wet=c.createGain(),dry=c.createGain();
+  const ir=c.createBuffer(1,R*1.1,R),q=ir.getChannelData(0);for(let i=0;i<q.length;i++)q[i]=(Math.random()*2-1)*Math.exp(-i/R/.28);echo.buffer=ir;
+  low.type='lowpass';low.frequency.value=3200;wet.gain.value=.8;dry.gain.value=.3;mix.connect(dry).connect(swell);mix.connect(echo).connect(wet).connect(swell);swell.connect(low).connect(c.destination);
+  const e=swell.gain;e.setValueAtTime(.0001,0);e.exponentialRampToValueAtTime(.25,.12);e.linearRampToValueAtTime(1,.9);e.setValueAtTime(1,2.3);e.exponentialRampToValueAtTime(.3,4);e.linearRampToValueAtTime(0,L-.05);
+  for(const[F1,F2]of[[780,1250],[700,1120],[560,920],[860,1420]]){const a=c.createBiquadFilter(),b=c.createBiquadFilter(),h=c.createGain(),inn=c.createGain();a.type=b.type='bandpass';a.Q.value=3;b.Q.value=5;a.frequency.value=F1;b.frequency.value=F2;h.gain.value=.6;inn.connect(a).connect(mix);inn.connect(b).connect(h).connect(mix);
+    for(let k=0;k<20;k++){const o=c.createOscillator(),g=c.createGain(),f=k%2?rnd(230,430):rnd(120,230),s=rnd(0,.5),n=L-.1;o.type='sawtooth';o.frequency.setValueAtTime(f*.9,s);o.frequency.linearRampToValueAtTime(f*1.12,s+rnd(.5,1));for(let t=s+1.2;t<n;t+=rnd(.3,.6))o.frequency.linearRampToValueAtTime(f*rnd(.97,1.13),t);
+      g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(rnd(.3,1),s+rnd(.3,.7));o.connect(g).connect(inn);o.start(s);o.stop(n)}}
+  const cb=c.createBuffer(1,R*L,R),x=cb.getChannelData(0);for(let k=0;k<26;k++){const step=rnd(.17,.27),w=rnd(.5,1);for(let t=rnd(.2,.8);t<L-.3;t+=step*rnd(.9,1.1)){const i0=t*R|0;for(let i=0;i<R*.03;i++)x[i0+i]+=(Math.random()*2-1)*w*Math.exp(-i/R/.006)}}
+  const cs=c.createBufferSource(),cf=c.createBiquadFilter(),cg=c.createGain();cs.buffer=cb;cf.type='bandpass';cf.frequency.value=1400;cf.Q.value=1.1;cg.gain.value=1.1;cs.connect(cf).connect(cg).connect(mix);cs.start();
+  const b=await c.startRendering(),y=b.getChannelData(0);let m=0;for(const v of y)m=Math.max(m,Math.abs(v));for(let i=0;i<y.length;i++)y[i]*=.75/m;return b}
 function cheer(){if(!crowd)return;const n=au.createBufferSource();n.buffer=crowd;n.connect(au.destination);n.start()}
-function snd(k){if(!au)return;if(k==='cheer'){try{cheer()}catch{}return}try{const t=au.currentTime,o=au.createOscillator(),g=au.createGain(),[f,f2,d,v,ty]={tick:[660,660,.04,.03,'square'],throw:[300,900,.22,.07,'sine'],catch:[180,90,.12,.35,'triangle'],miss:[200,110,.35,.12,'sawtooth']}[k];
+/* the marker counts out loud, if this browser has a voice, over a blip that climbs the scale each second. The last three are longer. */
+const talk=window.speechSynthesis;let primed=false;
+function hush(){try{talk?.cancel()}catch{}}
+function callStall(n){snd('tick',n);try{if(!talk)return;hush();const u=new SpeechSynthesisUtterance('stalling '+n);u.lang='en-US';u.rate=1.5;talk.speak(u)}catch{}}
+function snd(k,n=1){if(!au)return;if(k==='throw')hush();if(k==='cheer'){try{cheer()}catch{}return}try{const t=au.currentTime,o=au.createOscillator(),g=au.createGain(),[f,f2,d,v,ty]={tick:[1,1,n>7?.3:.12,.09,'triangle'].map((v,i)=>i<2?392*2**([0,2,4,5,7,9,11,12,14,16][n-1]/12):v),throw:[300,900,.22,.07,'sine'],catch:[180,90,.12,.35,'triangle'],miss:[200,110,.35,.12,'sawtooth']}[k];
   o.type=ty;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(au.destination);o.start(t);o.stop(t+d)}catch{}}
 
 /* ===== 6. DRAWING IN 3D ==============================================
@@ -696,7 +704,7 @@ function face(c,rx,uy,w,h,uv,k,m){const v=(a,b,U,V)=>Q.push(c[0]+rx[0]*w*a+uy[0]
   v(-1,-1,u0,v1);v(1,-1,u1,v1);v(1,1,u1,v0);v(-1,-1,u0,v1);v(1,1,u1,v0);v(-1,1,u0,v0)}
 const flatDisc=(x,z,r,k,m,y)=>face([x,y||.012,z],[1,0,0],[0,0,-1],r,r,[0,0,1,1],k,m);
 const SKIN=[[.80,.60,.46],[.55,.37,.26],[.90,.72,.58],[.68,.48,.35],[.42,.28,.20]],HAIR=[[.13,.09,.07],[.30,.18,.09],[.08,.07,.07],[.55,.38,.20]];
-const OFF={shirt:[.95,.94,.88],short:[.10,.27,.24],num:[.08,.25,.22]},DEF={shirt:[.88,.29,.19],short:[.16,.12,.14],num:[1,.96,.90]};
+const OFF={shirt:[.95,.94,.88],short:[.10,.27,.24],num:[.08,.25,.22]},GLOW={shirt:[.35,.95,1],short:[.2,.7,.95],num:[.03,.2,.3]},DEF={shirt:[.88,.29,.19],short:[.16,.12,.14],num:[1,.96,.90]};
 let yaws=[],phases=[];
 /* one athlete, built from rods: hips, chest, head, jointed arms and legs */
 function person(id,x,z,vx,vz,look,kit,n,o){
@@ -742,7 +750,7 @@ function world(dt){
   const L=k=>a[k]+(b[k]-a[k])*u,wx=k=>(L(k)-T.x)*YD,wz=k=>-(L(k+1)-T.y)*YD;
   const live=F.mode!=='report'&&!F.paused&&F.mode!=='ready',k=N*8,air=a[k+3]>.5;
   const disc=[wx(k),L(k+2)*YD,wz(k)];G.ball.c=G.rod.c=G.disc.c=G.print.c=0;Q=[];let held=null;if(F.party&&!F.paused)F.party.t+=dt;if(partyOn()){partyScene(dt);return cones(T)}
-  const near=(x,z)=>air&&hyp(disc[0]-x,disc[2]-z)<1.9?disc:null,o={dt:live?dt*F.slow:0,t:F.t};
+  const eye=xr&&F.body?[F.body[0]*YD,-F.body[1]*YD]:[0,0],near=(x,z)=>air&&hyp(disc[0]-x,disc[2]-z)<1.9?disc:null,o={dt:live?dt*F.slow:F.moved||0,t:F.t};
   const lay=F.run&&F.run.lay,lp=lay?clamp((F.t-lay.t)/.4,0,1):0;if(lay)lay.g=F.t>=F.run.t-1e-6?Math.min(1,lay.g+dt/.25):0;
   const got=lp&&F.run.result.kind==='catch'&&lay.j===F.run.result.i; // the diver is the one who catches it
   const someone=(j,id,x,z,vx,vz,look,kit,n,q)=>{if(!lp||lay.j!==j)return person(id,x,z,vx,vz,look,kit,n,q);
@@ -751,11 +759,16 @@ function world(dt){
     if(got){const m=lp*lp*(3-2*lp);x+=(D[0]-d[0]*REACHED-E[0])*m;z+=(D[1]-d[1]*REACHED-E[1])*m}
     const from=[G.ball.c,G.rod.c,Q.length];person(id,x,z,vx,vz,look,kit,n,{...q,dive:true,reach:[x,9,z]});const h=dive(id,x,z,lp,lay.g,from,got&&e[K+2]*YD);if(got&&F.t>=F.run.t-1e-6)held=h};
   for(let i=0;i<N;i++){const x=wx(i*4),z=wz(i*4),vx=L(i*4+2),vz=-L(i*4+3);
-    if(i!==F.seat&&!(i===ti&&F.seat==null))someone(i,i,x,z,vx,vz,[disc[0],disc[2]],OFF,O[i].n,{...o,reach:near(x,z)});
-    const on=(F.rings||F.mode==='replay')&&F.sc.open[i][Math.floor(F.t/.2)]&&!(F.run&&F.mode==='report');if(on&&i!==F.seat)flatDisc(x,z,.75,[.37,.95,1,.95],2,.02);
+    const on=(F.rings||F.mode==='replay')&&F.sc.open[i][Math.floor(F.t/.2)]&&!(F.run&&F.mode==='report'); // open: they glow blue
+    if(i!==F.seat&&!(i===ti&&F.seat==null))someone(i,i,x,z,vx,vz,[disc[0],disc[2]],on?GLOW:OFF,O[i].n,{...o,reach:near(x,z)});
+    if(on&&i!==F.seat){flatDisc(x,z,.75,[.37,.95,1,.95],2,.02);const X=x-eye[0],Z=z-eye[1],d=hyp(X,Z)||1;face([x,1,z],[-Z/d,0,X/d],[0,1,0],Math.max(.95,d*.045),Math.max(1.45,d*.06),[0,0,1,1],[.3,.85,1,.75],1)}
     if(F.hover&&F.hover.i===i&&F.mode==='live')flatDisc(x,z,.95,[1,.85,.35,.95],2,.024);
     const j=(N+i)*4,mk=i===ti&&F.seat==null&&F.mk[Math.min(F.mk.length-1,Math.round(F.t/TUNE.dt))]||null,dx=wx(j)+(mk?mk[0]*YD:0),dz=wz(j)-(mk?mk[1]*YD:0);if(F.prac||N+i===F.seat||(i===ti&&(F.mode==='report'||F.intro)&&F.seat==null))continue;
     someone(N+i,20+i,dx,dz,L(j+2),-L(j+3),i===ti?(xr&&F.body?[F.body[0]*YD,-F.body[1]*YD]:[F.piv*.62,0]):hyp(L(j+2),L(j+3))>1?[x,z]:[(x+disc[0])/2,(z+disc[2])/2],DEF,O[i].n,{...o,mark:i===ti&&hyp(dx,dz)<2.4,arm:mk?mk[2]*YD:1,reach:i!==ti?near(dx,dz):null})}
+  if(F.mode==='replay'&&F.seat==null){// a number over each teammate, the same size to your eye at any distance, blue while open
+    const seen=[];for(const i of O.map((_,i)=>i).filter(i=>i!==ti).sort((a,b)=>hyp(wx(a*4)-eye[0],wz(a*4)-eye[1])-hyp(wx(b*4)-eye[0],wz(b*4)-eye[1]))){const x=wx(i*4),z=wz(i*4),X=x-eye[0],Z=z-eye[1],d=hyp(X,Z)||1,h=Math.max(.16,d*.024),a=Math.atan2(X,-Z),up=Math.max(0,...seen.filter(q=>Math.abs(q[0]-a)<.045).map(q=>q[1]+1)),rx=[-Z/d,0,X/d],n=String(O[i].n),on=F.sc.open[i][Math.floor(F.t/.2)];
+      seen.push([a,up]); // bunched up: the ones behind go higher
+      for(let m=0;m<n.length;m++){const q=(m-(n.length-1)/2)*h*1.5;face([x+rx[0]*q,2.1+h*(1+up*1.7),z+rx[2]*q],rx,[0,1,0],h*.78,h,[+n[m]*100/1024,0,(+n[m]*100+100)/1024,1],on?[.37,.95,1]:[1,1,.95],0)}}}
   if(F.hover&&F.hover.x!=null&&F.mode==='live')flatDisc((F.hover.x-T.x)*YD,-(F.hover.y-T.y)*YD,.6,[1,.85,.35,.8],2,.024);
   if(held)held.forEach((v,i)=>disc[i]=v); // it stays in the diver's hands
   if(air||F.seat!=null){const D=F.run&&F.run.disc,q=air&&D&&D.pts&&D.pts[clamp(Math.round((F.t-D.t0)/TUNE.dt),0,D.pts.length-1)];
@@ -822,20 +835,26 @@ function tick(t){const dt=clamp((t-last)/1000,.001,.05);last=t;
 /* VR panel: the report, drawn to a texture */
 const pc=document.createElement('canvas');pc.width=1024;pc.height=720;
 function wrap(g,s,x,y,w,lh){let l='';for(const k of s.split(' ')){if(g.measureText(l+k).width>w){g.fillText(l,x,y);y+=lh;l=''}l+=k+' '}g.fillText(l,x,y);return y+lh}
+const stopped=()=>F.paused&&!F.intro&&!F.prac&&F.mode!=='replay'&&F.mode!=='report';
 function drawPanel(){const g=pc.getContext('2d');g.clearRect(0,0,1024,720);g.fillStyle='#12301f';g.beginPath();g.roundRect(4,4,1016,712,36);g.fill();g.strokeStyle='#4c8263';g.lineWidth=4;g.stroke();g.textAlign='left';g.textBaseline='alphabetic';
   const ft=(s,w)=>g.font=`${w||600} ${s}px "Barlow Semi Condensed","Arial Narrow",sans-serif`;g.fillStyle='#f4f1e4';ft(60,700);
   if(F.prac)pracPanel(g,ft);
-  else if(F.mode==='report'){g.fillText(F.verdict.h,44,84);ft(34);g.fillStyle='#cfe0d3';wrap(g,F.verdict.p,44,134,936,40);chart(g,44,232,936,310,30);g.textAlign='left';g.textBaseline='alphabetic';ft(32);g.fillStyle='#ffd866';g.fillText(`Trigger: go again     Lower button (A, X): replay     ${score()}`,44,606);
-    g.fillStyle='#cfe0d3';ft(30);g.fillText(`Upper button (B, Y): menu${F.stages.length>1?`     Stick: throw ${F.si+1} of ${F.stages.length}`:''}`,44,660)}
-  else{g.fillText(F.play.name,44,90);ft(44,700);g.textAlign='right';g.fillStyle='#ffd866';g.fillText(VERSION,980,88);g.textAlign='left';ft(38);ft(35);g.fillStyle='#cfe0d3';let y=142;for(const s of['Plant your left foot, then point at a choice and pull the trigger.','Forehand: hold the right trigger, swing, let go.','Backhand: hold the right grip button, swing, let go.','Hammer, scoober: trigger, palm over, hand high or left.','Handle level = flat disc. Tilt the handle to curve it.','Let go without swinging and you keep the disc.','Left trigger: reset pivot     Left grip: show who is open','Left grip on this menu: gratuitous layouts '+(layouts?'on':'off'),'Upper button (B, Y): defenders '+P().stance+'     Stick: change play'])y=wrap(g,s,44,y,936,42)+4;
-    MENU.forEach(([id,t,x])=>{const on=F.pick===id;g.fillStyle=on?'#ffd866':'#2b5a3d';g.beginPath();g.roundRect(x,574,456,112,24);g.fill();g.fillStyle=on?'#12301f':'#f4f1e4';ft(50,700);g.textAlign='center';g.fillText(t,x+228,647)});g.textAlign='left'}
+  else if(stopped()){g.textAlign='center';g.fillStyle='#ffd866';ft(190,700);g.fillText('Paused',512,330);g.fillStyle='#f4f1e4';ft(52);g.fillText('Lower button (A, X): keep playing',512,470);g.fillText('Upper button (B, Y): menu',512,550);g.textAlign='left'}
+  else if(F.mode==='replay'){g.fillText('Replay',44,90);g.textAlign='right';g.fillText('Stall',860,90);g.textAlign='left';ft(32);g.fillStyle='#cfe0d3';g.fillText('Blue: open for a clean catch. Yellow line: your throw.',44,146);chart(g,...TAPE);g.textAlign='left';g.textBaseline='alphabetic';ft(36);g.fillStyle='#ffd866';
+    g.fillText('Stick: wind back and forward',44,610);g.fillText('Lower button (A, X): play or pause     Upper (B, Y): done',44,664)}
+  else if(F.mode==='report'){g.fillText(F.verdict.h,44,84);ft(34);g.fillStyle='#cfe0d3';wrap(g,F.verdict.p,44,134,936,40);chart(g,44,232,936,310,30);g.textAlign='left';g.textBaseline='alphabetic';ft(32);g.fillStyle='#ffd866';g.fillText(`Trigger: go again     Lower button (A, X): replay     ${score()}`,44,594);
+    g.fillStyle='#cfe0d3';ft(30);g.fillText(`Upper button (B, Y): menu${F.stages.length>1?`     Stick: throw ${F.si+1} of ${F.stages.length}`:''}`,44,642);g.fillText('Blue: open for a clean catch if you threw then. Yellow: your throw.',44,690)}
+  else{g.fillText(F.play.name,44,90);ft(44,700);g.textAlign='right';g.fillStyle='#ffd866';g.fillText(VERSION,980,88);g.textAlign='left';ft(38);ft(35);g.fillStyle='#cfe0d3';let y=142;for(const s of['Plant your left foot, then point at a choice and pull the trigger.','Forehand: hold the right trigger, swing, let go.','Backhand: hold the right grip button, swing, let go.','Hammer, scoober: trigger, palm over, hand high or left.','Level handle = flat disc. No swing = you keep the disc.','Left trigger: reset pivot     Left grip: show who is open','Left grip on this menu: gratuitous layouts '+(layouts?'on':'off'),'Upper button (B, Y): defenders '+P().stance+'     Stick: change play'])y=wrap(g,s,44,y,936,42)+4;
+    ft(40,700);g.fillStyle='#ffd866';g.fillText('Force',44,542);
+    MENU.forEach(([id,t,x,Y,w,h])=>{const on=F.pick===id,set=id===P().force;g.fillStyle=on?'#ffd866':set?'#f4f1e4':'#2b5a3d';g.beginPath();g.roundRect(x,Y,w,h,h*.22);g.fill();g.fillStyle=on||set?'#12301f':'#f4f1e4';ft(h*.45,700);g.textAlign='center';g.fillText(t,x+w/2,Y+h*.65)});g.textAlign='left'}
   gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,G.panel);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,pc);gl.generateMipmap(gl.TEXTURE_2D);gl.activeTexture(gl.TEXTURE0);panelDirty=false}
-/* the two big choices on the headset menu: [name, words, left edge on the 1024 x 720 panel] */
-const MENU=[['game','Play a game',44],['practice','Practice',524]];
+const TAPE=[44,180,936,370,32]; // where the replay panel's chart sits: x, y, width, height, letter size
+/* what you can point at on the headset menu: [name, words, x, y, width, height on the 1024 x 720 panel] */
+const MENU=[['game','Play a game',44,586,456,106],['practice','Practice',524,586,456,106],['flick','Flick',170,496,250,70],['backhand','Backhand',435,496,265,70],['straight','Straight up',715,496,265,70]];
 /* where a hand's pointer meets the panel: {id: the choice under it, at: the spot} or null */
 function pointAt(h){const[x,y,z,a,b]=F.panelAt,m=h.d[0]*a+h.d[2]*b,t=((x-h.o[0])*a+(z-h.o[2])*b)/m;if(!(t>0))return null;
   const at=h.o.map((v,i)=>v+h.d[i]*t),u=((at[0]-x)*b-(at[2]-z)*a)/.62,v=(at[1]-y)/.436;if(Math.abs(u)>1.05||Math.abs(v)>1.1)return null;
-  const X=(u+1)*512,Y=(1-v)*360,c=MENU.find(q=>X>q[2]-12&&X<q[2]+468);return{id:Y>556&&c?c[0]:null,at}}
+  const X=(u+1)*512,Y=(1-v)*360,c=MENU.find(q=>X>q[2]-7&&X<q[2]+q[4]+7&&Y>q[3]-9&&Y<q[3]+q[5]+(q[3]>580?30:9));return{id:c?c[0]:null,at}}
 /* ---- the real throw ----
    Right trigger held = forehand grip, right grip button held = backhand grip (it wins if both are down).
    Letting go throws. arm = which of the two you are holding; trail = where the disc has just been. */
@@ -846,8 +865,11 @@ const isDown=(b,was,firm)=>!!b&&(b.value>0?b.value>(was?.35:firm?.9:.55):!!b.pre
    The handle lies along the rim: handle level = disc flat, tip the handle and the disc tips with it.
    Backhand: the disc sits in front of the fingers. Forehand: it comes out of the top (thumb end) of the controller. */
 function discPose(g,grip,over){const X=[g[0],g[1],g[2]],Y=[g[4],g[5],g[6]],Z=[g[8],g[9],g[10]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],unit=a=>{const l=hyp(...a)||1;return a.map(v=>v/l)};
-  let n=[-Z[0]*Z[1],1-Z[1]*Z[1],-Z[2]*Z[1]];const L=hyp(...n),w=Math.max(0,.25-L),k0=clamp((.5-L)/.4,0,1); // a handle held straight up has no level side, so use the palm (forehand) or the back of the hand
-  n=over?X.map(v=>-v):unit(n.map((v,i)=>grip==='fore'?v/(L||1)*(1-k0)-k0*X[i]:v+w*X[i]));
+  let n=[-Z[0]*Z[1],1-Z[1]*Z[1],-Z[2]*Z[1]];const L=hyp(...n),w=Math.max(0,.25-L); // a handle held straight up has no level side, so a backhand uses the back of the hand
+  if(grip==='fore'){ // start from the level side and roll around the handle toward the palm: not at all while the palm is up, all the way once it's turned over, straight up, or a hammer (over, 0 to 1)
+    const N=L>.01?unit(n):X.map(v=>-v),S=[Z[1]*N[2]-Z[2]*N[1],Z[2]*N[0]-Z[0]*N[2],Z[0]*N[1]-Z[1]*N[0]],a=Math.atan2(-dot(X,S),-dot(X,N)),q=clamp((Math.abs(a)-.79)/1.48,0,1);let k=a*(1-(1-q*q*(3-2*q))*(1-clamp((.5-L)/.4,0,1))*(1-over));if(over==null)k=a*clamp((.5-L)/.4,0,1); // no over: how it flies as a flick, always level with the handle
+    n=N.map((v,i)=>v*Math.cos(k)+S[i]*Math.sin(k))}
+  else n=unit(n.map((v,i)=>v+w*X[i]));
   let c=[0,1,2].map(i=>-Y[i]-.5*X[i]);const k=dot(c,n);c=unit(c.map((v,i)=>v-k*n[i]));
   const x=[n[1]*Z[2]-n[2]*Z[1],n[2]*Z[0]-n[0]*Z[2],n[0]*Z[1]-n[1]*Z[0]];
   return new Float32Array([...x,0,...n,0,...Z,0,...[0,1,2].map(i=>g[12+i]+(grip==='fore'?-Z[i]*TUNE.foreOut:c[i]*.11)),1])}
@@ -855,8 +877,6 @@ function discPose(g,grip,over){const X=[g[0],g[1],g[2]],Y=[g[4],g[5],g[6]],Z=[g[
    Low on your right it's always an ordinary flick, whatever your wrist does. g = hand, hm = head, was = last frame's answer. */
 function flipped(g,hm,was){const k=was?1:0,up=g[13]-hm[13],l=hyp(hm[0],hm[2])||1,right=((g[12]-hm[12])*hm[0]+(g[14]-hm[14])*hm[2])/l;
   if(-g[1]>.45+.2*k)return null;if(up>.05-.05*k||up>-.12-.06*k&&right>.05)return'hammer';return up>-.6-.06*k&&right<.03+.06*k?'scoober':null}
-/* what you see in a forehand grip: turn your hand over and the disc turns over with it, wherever your hand is */
-const turned=(g,was)=>-g[1]<0&&(hyp(g[8],g[10])<.5||-g[1]<(was?-.2:-.35));
 /* how hard: the fastest moment just before you let go, averaged with its neighbours.
    which way: where the disc was heading as you let go. */
 function swing(t,key,look){const w=trail.filter(q=>t-q.t<=look*1000),v=[];
@@ -893,17 +913,22 @@ function letGo(k,h,t){if(k==='trigger')trigUp=t;const g=gripNow(),other=arm[k===
   const th=readSwing(g,t);if(!th)return why('You let go, but the swing was too soft to count as a throw.');if(other)pend={th,t};else launch(h,th)}
 function vrButton(k,h){
   if(F.prac)return pracButton(k,h);
-  if(k==='trigger'){if(F.intro){const c=F.panelAt&&pointAt(h)?.id;if(!c)return;if(c==='practice')return practice();F.intro=false;newRep()}else if(F.mode==='report')newRep();else if(h.id==='left')F.base=F.head.slice()}
+  if(k==='trigger'){if(F.intro){const c=F.panelAt&&pointAt(h)?.id;if(!c)return;if(c==='practice')return practice();if(c!=='game'){P().force=c;save();F.tpl=copyOf(P());panelDirty=true;return}F.intro=false;newRep()}else if(F.mode==='report')newRep();else if(h.id==='left')F.base=F.head.slice()}
   else if(k==='grip'){if(h.id==='left'){if(F.intro){layouts=!layouts;save()}else F.rings=!F.rings}}
   else if(k==='a'){if(F.intro)return practice();if(F.mode==='report')replay();else pauseF()}
-  else if(k==='b'){if(!F.intro)F.intro=true;else{const s=['under','deep','mixed'];P().stance=s[(s.indexOf(P().stance)+1)%3];save()}F.tpl=copyOf(P())}
+  else if(k==='b'){if(F.mode==='replay'&&!F.intro){F.mode='report';F.paused=false;F.t=(F.run||F.sc.rep).t;F.panelAt=null;return showReport()}if(!F.intro)F.intro=true;else{const s=['under','deep','mixed'];P().stance=s[(s.indexOf(P().stance)+1)%3];save()}F.tpl=copyOf(P())}
   else if(k==='left'||k==='right'){const d=k==='right'?1:-1;if(F.intro){cur=(cur+d+lib.length)%lib.length;save();F.tpl=copyOf(P())}else if(F.mode==='report')review(F.si+d)}
   if(F.intro){newRep();F.panelAt=null}panelDirty=true}
+/* the replay panel sits low and leans back, so you look over it at the field. The marker on the chart is where you are in the play. */
+function drawTape(p,eye){const R=[p[4],0,-p[3]],U=[-p[3]*.77,.64,-p[4]*.77],c=[p[0]+p[3]*.47,eye-.62,p[2]+p[4]*.47],W=.4,H=.281,at=(X,Y,up=.004)=>{const a=(X/512-1)*W,b=(1-Y/360)*H;return[0,1,2].map(i=>c[i]+R[i]*a+U[i]*b+[p[3]*.64,.77,p[4]*.64][i]*up)};
+  face(c,R,U,W,H,[0,0,1,1],[1,1,1,1],3);const[x,y,w,h,fs]=TAPE,X=x+fs*2.2+Math.min(1,F.t/Math.max(10,F.sc.rep.t))*(w-fs*2.6);rodAt(at(X,y-10),at(X,y+h-fs*1.3),.004,[1,1,1]);ballAt(at(X,y-10),.012,[1,1,1]);
+  const n=String(Math.min(10,Math.ceil(stallAt())));for(let i=0;i<n.length;i++)face(at(905+i*42,68),R,U,.024,.031,[+n[i]*100/1024,0,(+n[i]*100+100)/1024,1],[1,.85,.4],0)}
 function xrFrame(t,f){if(!xr)return;xr.requestAnimationFrame(xrFrame);const dt=clamp((t-last)/1000,.001,.05);last=t;
-  const pose=f.getViewerPose(space);if(!pose)return;const lift=F.lift||0,hm=new Float32Array(pose.transform.matrix);F.head=[hm[12],hm[14]];F.headY=hm[13];if(!F.base)F.base=F.head.slice();hm[12]-=F.base[0];hm[14]-=F.base[1];F.off=hyp(hm[12]-TUNE.foot,hm[14]);F.body=[hm[12]/YD,-hm[14]/YD];hands=[];
+  F.scrub=0;const pose=f.getViewerPose(space);if(!pose)return;const lift=F.lift||0,hm=new Float32Array(pose.transform.matrix);F.head=[hm[12],hm[14]];F.headY=hm[13];if(!F.base)F.base=F.head.slice();hm[12]-=F.base[0];hm[14]-=F.base[1];F.off=hyp(hm[12]-TUNE.foot,hm[14]);F.body=[hm[12]/YD,-hm[14]/YD];hands=[];
   for(const s of xr.inputSources){if(s.targetRayMode!=='tracked-pointer')continue;const q=f.getPose(s.targetRaySpace,space),gp=s.gripSpace&&f.getPose(s.gripSpace,space);if(!q)continue;const m=q.transform.matrix,o=[m[12]-F.base[0],m[13]+lift,m[14]-F.base[1]],d=[-m[8],-m[9],-m[10]],h={id:s.handedness,o,d,buzz:(v,ms)=>s.gamepad?.hapticActuators?.[0]?.pulse?.(v,ms)?.catch?.(()=>{}),g:(()=>{const g=new Float32Array(gp?gp.transform.matrix:m);g[12]-=F.base[0];g[13]+=lift;g[14]-=F.base[1];return g})()};hands.push(h);
     if(h.id==='right'){const c=gp?gp.transform.matrix:m,q=discPose(c,'fore');F.over=flipped(c,pose.transform.matrix,F.over);trail.push({t,over:F.over,palm:[-c[0],-c[1],-c[2]],z:[c[8],c[9],c[10]],b:[F.head[0],F.headY,F.head[1]],fore:[q[12],q[13],q[14]],p:[0,1,2].map(i=>c[12+i]-c[4+i]*TUNE.lever),up:[q[4],q[5],q[6]]});while(t-trail[0].t>400)trail.shift()}
     const b=s.gamepad?.buttons||[],ax=s.gamepad?.axes||[],x=ax[2]??ax[0]??0,was=k=>held[s.handedness+k],now={trigger:isDown(b[0],was('trigger')),grip:isDown(b[1],was('grip'),s.handedness==='right'&&(was('trigger')||t-trigUp<400)),a:b[4]?.pressed,b:b[5]?.pressed,left:x<-.7,right:x>.7};
+    if(Math.abs(x)>.2&&Math.abs(x)>Math.abs(F.scrub))F.scrub=x;
     for(const k in now){const id=s.handedness+k,mine=h.id==='right'&&(k==='trigger'||k==='grip'),playing=!F.intro&&F.mode!=='report'&&F.mode!=='replay';
       if(now[k]&&!held[id]){h.buzz(.4,30);if(mine&&playing){if(F.hold>0&&F.run)F.undo();pend=null;arm[k]=true}else vrButton(k,h)}
       else if(!now[k]&&held[id]&&mine&&arm[k])letGo(k,h,t);
@@ -912,10 +937,11 @@ function xrFrame(t,f){if(!xr)return;xr.requestAnimationFrame(xrFrame);const dt=c
   const main=hands.find(h=>h.id==='right')||hands[0];if(main){F.hand=[clamp(main.g[12]/YD,-2.2,2.2),clamp(-main.g[14]/YD,-2.2,2.2)];F.handH=clamp(main.g[13]/YD,.15,2.7)}
   if(F.intro||F.mode==='report'||F.mode==='replay'){arm={trigger:false,grip:false};pend=null}if(!F.intro)stepFP(dt);F.hover=null;
   world(dt);
-  const show=F.intro||F.prac||F.mode==='report';if(show){if(F.prac)F.panelAt=[1.9,1.35,1.1,-.866,-.5]/* over your right shoulder, out of both throwing lanes */;else if(!F.panelAt){const y=Math.atan2(-hm[8],hm[10]*1);F.panelAt=[hm[12]+Math.sin(y)*0+-hm[8]/hyp(hm[8],hm[10])*1.15,Math.max(1.1,hm[13]+lift-.12),hm[14]-hm[10]/hyp(hm[8],hm[10])*1.15,hm[8]/hyp(hm[8],hm[10]),hm[10]/hyp(hm[8],hm[10])];panelDirty=true}
+  const tape=F.mode==='replay'&&!F.intro,off=stopped(),show=F.intro||F.prac||F.mode==='report'||tape||off;if(show){if(off)F.panelAt=null; // the Paused sign stays in front of your eyes
+    if(F.prac)F.panelAt=[1.9,1.35,1.1,-.866,-.5]/* over your right shoulder, out of both throwing lanes */;else if(!F.panelAt){const y=Math.atan2(-hm[8],hm[10]*1);F.panelAt=[hm[12]+Math.sin(y)*0+-hm[8]/hyp(hm[8],hm[10])*1.15,Math.max(1.1,hm[13]+lift-.12),hm[14]-hm[10]/hyp(hm[8],hm[10])*1.15,hm[8]/hyp(hm[8],hm[10]),hm[10]/hyp(hm[8],hm[10])];if(!off||!F.sign)panelDirty=true;F.sign=off}
     if(F.intro){let id=null;for(const h of hands){const q=pointAt(h);if(!q)continue;id=q.id||id;rodAt(h.o,q.at,.003,q.id?[1,.85,.35]:[.8,.9,.85]);ballAt(q.at,.011,q.id?[1,.85,.35]:[1,1,1]);if(q.id&&q.id!==F.pick)h.buzz(.15,15)}if(id!==F.pick){F.pick=id;panelDirty=true}}
-    if(panelDirty)drawPanel();const p=F.panelAt;face([p[0],p[1],p[2]],[p[4],0,-p[3]],[0,1,0],F.prac?.85:.62,F.prac?.598:.436,[0,0,1,1],[1,1,1,1],3)}else F.panelAt=null;
-  for(const h of hands){const m=h.g,p=[m[12],m[13],m[14]];ballAt(p,.035,[.8,.6,.46]);if(h===main&&!F.run&&!F.intro){const fore=gripNow()==='fore';if(fore)F.turned=turned(m,F.turned);heldDisc(discPose(m,gripNow(),fore&&(F.over||F.turned)))}}
+    if(panelDirty)drawPanel();const p=F.panelAt;if(tape)drawTape(p,hm[13]+lift);else if(off)face([hm[12]+(p[0]-hm[12])*.55,hm[13]+lift-.05,hm[14]+(p[2]-hm[14])*.55],[p[4],0,-p[3]],[0,1,0],.3,.211,[0,0,1,1],[1,1,1,1],3);else face([p[0],p[1],p[2]],[p[4],0,-p[3]],[0,1,0],F.prac?.85:.62,F.prac?.598:.436,[0,0,1,1],[1,1,1,1],3)}else{F.panelAt=null;F.sign=false}
+  for(const h of hands){const m=h.g,p=[m[12],m[13],m[14]];ballAt(p,.035,[.8,.6,.46]);if(h===main&&!F.run&&!F.intro){F.roll=clamp((F.roll||0)+(F.over?dt:-dt)/.2,0,1);heldDisc(discPose(m,gripNow(),F.roll))}}
   /* stall count floats over the marker's head */
   if(F.mode==='live'&&!F.intro&&stallAt()>0){const s=String(Math.min(10,Math.ceil(stallAt()))),o=openSide(F.play),c=[(-o*TUNE.markX+F.mp[0])*YD,2.12,-(TUNE.markY+F.mp[1])*YD];for(let i=0;i<s.length;i++)face([c[0]+(i-(s.length-1)/2)*.17,c[1],c[2]],[1,0,0],[0,1,0],.09,.115,[+s[i]*100/1024,0,(+s[i]*100+100)/1024,1],[1,1,.95],0)}
   flush();const ly=xr.renderState.baseLayer;gl.bindFramebuffer(gl.FRAMEBUFFER,ly.framebuffer);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
@@ -931,6 +957,6 @@ if(!G){$('step').disabled=true;$('step').textContent='3D isn\u2019t available he
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&F.on&&!xr&&!F.paused&&F.mode!=='report')pauseF()});
 const fit=()=>{if(F.on)sizeFP();else sizeBoard();if(F.on&&F.mode==='report'&&!xr)drawReportCanvas()};new ResizeObserver(fit).observe(document.body);document.fonts?.ready.then(()=>{B.dirty=true});
 rescout();sizeBoard();panel();requestAnimationFrame(loop);
-window.FV={discPose,turned,flipped,practice,fitArm,speedFor,get fit(){return armFit},B,F,TUNE,Rep,PRESETS,get grip(){return gripNow()},get crowd(){return crowd},scoutSome,throwAt,enter,leave,newRep,play:P,get lib(){return lib}};
+window.FV={discPose,flipped,practice,fitArm,speedFor,get fit(){return armFit},B,F,TUNE,Rep,PRESETS,get grip(){return gripNow()},get crowd(){return crowd},scoutSome,throwAt,enter,leave,newRep,play:P,get lib(){return lib}};
 }
 </script></body></html>
