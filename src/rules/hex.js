@@ -27,7 +27,8 @@ function hexSpace(rep,i){const q=rep.o[i],T=rep.o[rep.T],going=rep.o.filter((p,j
     if(x<2||x>FIELD.w-2||y<2||y>FIELD.len-3||d<5||d>28||going.some(p=>hyp(p.gx-x,p.gy-y)<TUNE.space))continue;
     const score=room(rep,i,x,y)-Math.abs(d-10)*.15+(y-T.y)*.05;if(!best||score>best.score)best={x,y,score}}
   return best}
-function cut(rep,i,to,fake){const q=rep.o[i],dx=to.x-q.x,dy=to.y-q.y,l=hyp(dx,dy)||1;
+/* send a player somewhere, maybe with a hard step the other way first */
+export function cut(rep,i,to,fake){const q=rep.o[i],dx=to.x-q.x,dy=to.y-q.y,l=hyp(dx,dy)||1;
   Object.assign(q,{st:fake?'fake':'go',t0:rep.t,gx:to.x,gy:to.y,jx:-dx/l,jy:-dy/l,hasFake:fake,ext:-1,fx:null,alt:false,sx:q.x,sy:q.y,went:rep.t});rep.say(fake?'fake':'break',i);return true}
 const tight=(rep,i)=>hyp(rep.d[i].x-rep.o[i].x,rep.d[i].y-rep.o[i].y)<2.6;
 /* each moment: does anyone go? */

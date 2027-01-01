@@ -6,6 +6,7 @@ import {hexLook, hexMoves, hexRefill} from './hex.js';
 import {clamp, hyp, rng} from './math.js';
 import {footwork, move} from './movement.js';
 import {athlete, numbers} from './players.js';
+import {pairMoves, pairsIn} from './pairs.js';
 import {FIELD, TUNE} from './settings.js';
 
 export const openSide=p=>p.force==='flick'?1:p.force==='backhand'?-1:0; // which side the defense leaves open: 1 right, -1 left, 0 neither (straight up)
@@ -16,8 +17,8 @@ export class Rep{
   constructor(play,seed,init,looks=[]){
     this.looks=looks; // when you looked at a dump: {at: frame, i: who}
     this.play=play;this.t=0;this.i=0;this.frames=[];this.events=[];this.result=null;this.disc=null;
-    const r=rng(seed||1);this.open=openSide(play);
-    this.o=play.o.map((q,i)=>({who:athlete(numbers(play,i)),n:q.n,role:q.role,x:q.x,y:q.y,vx:0,vy:0,hx:q.x,hy:q.y,st:'hold',t0:0,gx:0,gy:0,fx:0,fy:0,alt:false,done:!q.cut,want:-1}));
+    const r=rng(seed||1);this.open=openSide(play);this.pairs=pairsIn(play);
+    this.o=play.o.map((q,i)=>({who:athlete(numbers(play,i)),n:q.n,role:q.role,x:q.x,y:q.y,vx:0,vy:0,hx:q.x,hy:q.y,st:'hold',t0:0,gx:0,gy:0,fx:0,fy:0,alt:false,done:!q.cut||this.pairs.flat().includes(i),want:-1}));
     this.T=this.o.findIndex(q=>q.role==='T');
     /* stack order, front to back, for your rotation rule */
     this.slots=this.o.map((q,i)=>i).filter(i=>this.o[i].role==='S').sort((a,b)=>this.o[a].y-this.o[b].y);
@@ -48,7 +49,9 @@ export class Rep{
     return[x+dx/d*k+o*TUNE.shade*(1-.4*fast),y+dy/d*k];
   }
   ready(c){const w=c.when;if(w.k==='start')return this.t>=.25;if(w.k==='stall')return this.count>=w.s;
-    return this.events.some(e=>e.k===w.k&&e.n===w.n)}
+    return this.events.some(e=>e.k===w.k&&e.n===w.n)||w.k==='clear'&&this.o.some(q=>q.n===w.n&&this.leaving(q))}
+  /* got to the end of their cut without the disc, so they're about to clear. The next cutter goes now, not once they're gone. */
+  leaving(q){return q.st==='go'&&q.ext>=0&&this.t-q.ext>TUNE.turnBack}
   pick(i){ /* choose the cut, or its option if the defender is taking it away */
     const q=this.o[i],c=this.play.o[i].cut,D=this.d[i];let to=c.to,fake=c.fake;q.alt=false;
     if(c.alt){const dir=p=>{const a=p[0]-q.x,b=p[1]-q.y,l=hyp(a,b)||1;return[a/l,b/l]},A=dir(c.to),B=dir(c.alt),ex=D.x-q.x,ey=D.y-q.y;
@@ -57,13 +60,13 @@ export class Rep{
   }
   offense(){
     const T=this.o[this.T],busy=q=>q.st==='fake'||q.st==='go';
-    if(this.play.hex)hexMoves(this);
+    if(this.play.hex)hexMoves(this);else if(this.pairs.length)pairMoves(this);
     const wait=[];
     this.o.forEach((q,i)=>{if(q.st!=='hold'||q.done||i===this.T)return;if(this.ready(this.play.o[i].cut)){if(q.want<0)q.want=this.t;wait.push(i)}});
     /* first to the space wins; if two go together, the deeper cutter waits */
     wait.sort((a,b)=>this.o[a].want-this.o[b].want||this.o[a].y-this.o[b].y);
     for(const i of wait){const q=this.o[i];this.pick(i);
-      if(this.o.some((p,j)=>j!==i&&busy(p)&&hyp(p.gx-q.gx,p.gy-q.gy)<TUNE.space))continue;
+      if(this.o.some((p,j)=>j!==i&&busy(p)&&!this.leaving(p)&&hyp(p.gx-q.gx,p.gy-q.gy)<TUNE.space))continue;
       q.st=q.hasFake?'fake':'go';q.t0=this.t;q.ext=-1;q.fx=null;this.say(q.hasFake?'fake':'break',i)}
     this.o.forEach((q,i)=>{
       if(i===this.T){q.vx=q.vy=0;return}

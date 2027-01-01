@@ -4,6 +4,7 @@ import {P, copyOf, keep, save, saved, thr, validPlay} from './library.js';
 import {$} from './page.js';
 import {PRESETS} from './plays.js';
 import {clamp, hyp} from './rules/math.js';
+import {mateOf} from './rules/pairs.js';
 import {RANGE, code, numbers, usual} from './rules/players.js';
 import {Rep, openSide} from './rules/rep.js';
 import {scout} from './rules/scout.js';
@@ -29,7 +30,7 @@ export function drawBoard(){
   bx.font='600 14px "Barlow Semi Condensed",sans-serif';bx.textAlign='right';bx.fillStyle='#f4f1e480';bx.textBaseline='bottom';{const p=scr(39.4,90.3);bx.fillText('End zone',p[0],p[1])}
   const pl=P(),edit=B.t===0&&!B.on,R=Math.max(10,B.s*.95),r0=B.sc.rep,N=pl.o.length;
   const fr=r0.frames[Math.min(r0.frames.length-1,Math.round(B.t/TUNE.dt))];
-  if(edit)pl.o.forEach(q=>{const c=q.cut;if(!c)return;const S=q.n===B.sel,col=S?SU:'#f4f1e4a0',a=[q.x,q.y];
+  if(edit)pl.o.forEach(q=>{const c=q.cut;if(!c||mateOf(pl,q))return;const S=q.n===B.sel,col=S?SU:'#f4f1e4a0',a=[q.x,q.y];
     const st=c.fake&&!c.alt?c.fake:a;if(c.fake&&!c.alt)line([a,c.fake],col,S?2.5:1.5,[3,5]);
     line([st,c.to],col,S?3:2);head(st,c.to,col);if(c.alt){line([a,c.alt],col,S?3:2,[10,7]);head(a,c.alt,col)}});
   else{const i0=Math.max(0,Math.round(B.t/TUNE.dt)-70);for(let i=0;i<N;i++){const pts=[];for(let k=i0;k<=Math.round(B.t/TUNE.dt)&&k<r0.frames.length;k+=5)pts.push([r0.frames[k][i*4],r0.frames[k][i*4+1]]);if(pts.length>1)line(pts,'#f4f1e460',2)}}
@@ -50,7 +51,7 @@ export function drawBoard(){
   if(edit){const q=pl.o.find(q=>q.n===B.sel);if(q)handles(q).forEach(h=>{const p=scr(...h.p);bx.fillStyle='#173f2a';bx.strokeStyle=SU;bx.lineWidth=3;bx.beginPath();bx.arc(p[0],p[1],10,0,7);bx.fill();bx.stroke();
     bx.fillStyle=SU;bx.font='600 15px "Barlow Semi Condensed",sans-serif';const right=p[0]<B.w-90;bx.textAlign=right?'left':'right';bx.fillText(h.l,p[0]+(right?16:-16),p[1])})}
 }
-function handles(q){const c=q.cut;if(!c)return[];const h=[{k:'to',p:c.to,l:c.alt?'First choice':'Cut'}];if(c.alt)h.push({k:'alt',p:c.alt,l:'If denied'});else if(c.fake)h.push({k:'fake',p:c.fake,l:'Fake'});return h}
+function handles(q){const c=q.cut;if(!c||mateOf(P(),q))return[];const h=[{k:'to',p:c.to,l:c.alt?'First choice':'Cut'}];if(c.alt)h.push({k:'alt',p:c.alt,l:'If denied'});else if(c.fake)h.push({k:'fake',p:c.fake,l:'Fake'});return h}
 function bpos(e){const r=bc.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]}
 bc.addEventListener('pointerdown',e=>{if(B.t>0||B.on){B.on=false;B.t=0;B.dirty=true;panel();return}
   const[X,Y]=bpos(e),near=p=>{const q=scr(...p);return hyp(q[0]-X,q[1]-Y)},s=P().o.find(q=>q.n===B.sel);let best=null,bd=28;
@@ -90,11 +91,12 @@ export function panel(){
   $('play').textContent=B.on?'Pause':'Run';$('scrub').value=B.t;$('clock').textContent=B.t.toFixed(1)+' s';
   $('tip').textContent=edit?'Tap a player, then drag them or their arrows':B.rings?'Ringed = open right now':'';
   const q=p.o.find(q=>q.n===B.sel),s=$('sel');legend(q);s.hidden=!q;if(!q)return;
-  const c=q.cut,others=p.o.filter(o=>o.cut&&o.n!==q.n),w=c&&c.when,val=w?(w.k==='stall'?'stall:'+w.s:w.k==='start'?'start':w.k+':'+w.n):'';
+  const c=q.cut,others=p.o.filter(o=>o.cut&&o.n!==q.n),w=c&&c.when,mate=mateOf(p,q),val=mate?'pair:'+mate.n:w?(w.k==='stall'?'stall:'+w.s:w.k==='start'?'start':w.k+':'+w.n):'';
   const opt=(v,l)=>`<option value="${v}"${v===val?' selected':''}>${l}</option>`;
   s.innerHTML=`<h2>#${q.n}, ${ROLE[q.role]}</h2>`+(q.role==='T'?'<p>That\u2019s you. Drag to move the whole play, for example to a sideline.</p>'+abilities(q):
-   (p.hex?'<p>In hex nobody has a set cut. They hold the shape, use open space near them, move when you look at them, and go for the return pass after they throw.</p>':`<div class="f"><span>Goes</span><select id="when" aria-label="When this player cuts">${opt('none','Never, holds position')}${opt('start','At the start')}${others.map(o=>opt('break:'+o.n,`When #${o.n} plants and goes`)+opt('clear:'+o.n,`When #${o.n} clears`)).join('')}${[2,3,4,5,6,7,8].map(n=>opt('stall:'+n,'At stall '+n)).join('')}</select></div>`)+
-   (c&&!p.hex?`<div class="f"><span>Cut</span><div class="seg" id="kind"><button data-v="plain" aria-pressed="${!c.fake&&!c.alt}">Straight</button><button data-v="fake" aria-pressed="${!!c.fake&&!c.alt}">Fake first</button><button data-v="alt" aria-pressed="${!!c.alt}">Read</button></div></div>${c.alt?'<p>Takes the first choice, or the other one if the defender is sitting on it. Fakes one, goes the other.</p>':''}`:'')+
+   (p.hex?'<p>In hex nobody has a set cut. They hold the shape, use open space near them, move when you look at them, and go for the return pass after they throw.</p>':`<div class="f"><span>Goes</span><select id="when" aria-label="When this player cuts">${opt('none','Never, holds position')}${opt('start','At the start')}${q.role==='C'?p.o.filter(o=>o.role==='C'&&o.n!==q.n).map(o=>opt('pair:'+o.n,`With #${o.n}`)).join(''):''}${others.map(o=>opt('break:'+o.n,`When #${o.n} plants and goes`)+opt('clear:'+o.n,`When #${o.n} clears`)).join('')}${[2,3,4,5,6,7,8].map(n=>opt('stall:'+n,'At stall '+n)).join('')}</select></div>`)+
+   (mate?`<p>#${q.n} and #${mate.n} share this half of the field. One comes under while the other goes deep, wherever there\u2019s room, and then they swap.</p>`:'')+
+   (c&&!p.hex&&!mate?`<div class="f"><span>Cut</span><div class="seg" id="kind"><button data-v="plain" aria-pressed="${!c.fake&&!c.alt}">Straight</button><button data-v="fake" aria-pressed="${!!c.fake&&!c.alt}">Fake first</button><button data-v="alt" aria-pressed="${!!c.alt}">Read</button></div></div>${c.alt?'<p>Takes the first choice, or the other one if the defender is sitting on it. Fakes one, goes the other.</p>':''}`:'')+
    `<div class="f"><span>Defender</span><div class="seg" id="def"><button data-v="" aria-pressed="${!q.def}">Team</button><button data-v="under" aria-pressed="${q.def==='under'}">Under</button><button data-v="deep" aria-pressed="${q.def==='deep'}">Deep</button></div></div>${abilities(q)}
    <div class="row"><button id="eyes">See it as #${q.n}</button><button id="eyesD">As their defender</button></div>`);
 }
@@ -102,8 +104,10 @@ $('sel').addEventListener('input',e=>{const k=e.target.id.slice(5);if(RANGE[k])$
 $('sel').addEventListener('change',e=>{const k=e.target.id.slice(5);if(!RANGE[k])return; // and counts once you let go
   keep();const q=P().o.find(q=>q.n===B.sel),a={...q[whose],[k]:+e.target.value};if(a[k]===usual(P().o.indexOf(q),whose==='ableD')[k])delete a[k];
   if(Object.keys(a).length)q[whose]=a;else delete q[whose];changed();$('able-'+k).focus()});
-$('sel').addEventListener('change',e=>{if(e.target.id!=='when')return;keep();const q=P().o.find(q=>q.n===B.sel),[k,v]=e.target.value.split(':');
-  if(k==='none')delete q.cut;else{if(!q.cut)q.cut={fake:null,to:[clamp(q.x+8*(openSide(P())||1),2,38),clamp(q.y-6,2,108)],alt:null};q.cut.when=k==='start'?{k}:k==='stall'?{k,s:+v}:{k,n:+v}}changed()});
+$('sel').addEventListener('change',e=>{if(e.target.id!=='when')return;keep();const at=n=>P().o.find(q=>q.n===n),q=at(B.sel),[k,v]=e.target.value.split(':');
+  const own=q=>q.cut??={fake:null,to:[clamp(q.x+8*(openSide(P())||1),2,38),clamp(q.y-6,2,108)],alt:null,when:{k:'start'}},free=q=>{const m=mateOf(P(),q);for(const z of[q,m])if(z?.cut)delete z.cut.pair};
+  free(q);if(k==='pair'){const m=at(+v);free(m);own(q).pair=m.n;own(m).pair=q.n}
+  else if(k==='none')delete q.cut;else{own(q).when=k==='start'?{k}:k==='stall'?{k,s:+v}:{k,n:+v}}changed()});
 $('sel').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const q=P().o.find(q=>q.n===B.sel),i=P().o.indexOf(q);
   if(b.id==='eyes')return enter(i);if(b.id==='eyesD')return enter(i+P().o.length);
   const g=b.parentElement.id,v=b.dataset.v;if(g==='def'){keep();if(v)q.def=v;else delete q.def;changed()}

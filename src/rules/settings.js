@@ -47,6 +47,10 @@ export const TUNE={
   hexGap:12,                // hex: how far apart neighbours stand (yd)
   hexBeat:.8,               // someone new may go this often (s)
   hexCuts:2,                // but never more than this many at once
+  pairLegs:3,               // diamond cuts: a pair swaps under and deep this many times, then rests
+  pairRest:1.2,             // for at least this long (s)
+  turnBack:.2,              // in every formation, the next cutter goes this soon after the last one gets there (s)
+  stackAway:.25,            // vertical stack: how far it sets up away from the disc's side, as a share of how far the disc is off the middle
   lookWide:.4,              // look within this much of a dump and it counts (radians; .4 is about 23 degrees)
   lookFor:.25,              // for at least this long (s)
   lookReact:.2,             // and they start their cut this much later (s)
