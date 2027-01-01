@@ -36,6 +36,7 @@ export const TUNE={
   swingPath:.07,            // your hand must also have swung at least this far past your body (m)
   takeBack:.3,              // grab the disc again within this many seconds and it was a grip switch, not a throw
   launch:4, noseUp:3,       // a level throw leaves this many degrees upward, with the disc's nose this much higher still
+  twistNose:.5,             // twisting the handle to lift or drop the disc's front edge: how much of that counts toward height, 0 to 1
   swingGain:.82,             // raise it if your throws come up short, lower it if they sail
   snap:.17, snapFore:.07,   // extra snap for swings over 6 m/s, backhand and forehand: raise it if only your hard throws come up short
   swingLook:.14,            // the fastest moment in this many seconds before you let go is the throw

@@ -8,7 +8,7 @@ Draw a play as O's and /'s, then stand inside it, pivot around the marker and wo
 ## In the headset
 - Plant your left foot, disc in your right hand. Pull the trigger to start.
 - **Forehand:** hold the right trigger, swing, and let go. **Backhand:** hold the right grip button, swing, and let go. If both are down, it's a backhand.
-- Your arm sets the speed, and the disc leaves the way your hand is moving as you let go. Hold the handle level for a flat disc, and tilt the handle to curve it. Let go without swinging and you keep the disc: a pivot or a step isn't a throw, and grabbing the other grip right away is a grip switch.
+- Your arm sets the speed, and the disc leaves the way your hand is moving as you let go. The disc is glued to your hand, and it flies the way you hold it: slope the handle or twist it like a screwdriver to tip an edge. Small twists that lift or drop the front edge are forgiven. Let go without swinging and you keep the disc: a pivot or a step isn't a throw, and grabbing the other grip right away is a grip switch.
 - **Hammer and scoober:** hold the right trigger and turn your palm over, so the disc is upside down in your hand. Hand up by your head is a hammer, hand across to your left is a scoober. Low on your right is always an ordinary flick.
 - **Start:** on the menu, point at **Play a game** or **Practice** and pull the trigger.
 - **Force:** point at **Flick**, **Backhand** or **Straight up** on the menu and pull the trigger. The name is the side left open. Straight up puts the marker square in front of you with both sides open. With mixed defense, the others then mostly play under.

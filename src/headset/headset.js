@@ -39,7 +39,7 @@ function xrFrame(t, frame) {
   F.hover = null;
   world(dt);
   showPanel(head, hands);
-  drawHands(hands, main, dt);
+  drawHands(hands, main);
   if (F.mode === 'live' && !F.intro && stallAt() > 0) stallSign();
   flush();
   paintEyes(pose);
@@ -76,10 +76,10 @@ function readButtons(source, hand, t) {
   }
 }
 
-function drawHands(hands, main, dt) {
+function drawHands(hands, main) {
   for (const h of hands) {
     ballAt([h.g[12], h.g[13], h.g[14]], .035, [.8, .6, .46]);
-    if (h === main && !F.run && !F.intro) { F.roll = clamp((F.roll || 0) + (F.over ? dt : -dt) / .2, 0, 1); heldDisc(discPose(h.g, gripNow(), F.roll)) }
+    if (h === main && !F.run && !F.intro) heldDisc(discPose(h.g, gripNow()));
   }
 }
 /* the stall count floats over the marker's head */

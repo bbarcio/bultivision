@@ -7,6 +7,7 @@ import {armFit, fitArm, keepFit} from '../game/calibration.js';
 import {hud, throwAt} from '../game/game.js';
 import {F} from '../game/state.js';
 import {copyOf} from '../library.js';
+import {cross, unit} from '../draw/vectors.js';
 import {clamp, hyp} from '../rules/math.js';
 import {TUNE} from '../rules/settings.js';
 
@@ -14,23 +15,27 @@ export const grips = {arm: {trigger: false, grip: false}, trail: [], pend: null,
 export const gripNow=()=>grips.arm.grip?'back':grips.arm.trigger?'fore':null;
 /* notes where the right hand is, so letting go can look back at the swing. c = the hand, head = your head, as the headset gives them */
 export function rememberHand(c, head, t) {
-  const disc = discPose(c, 'fore'); F.over = flipped(c, head, F.over);
-  grips.trail.push({t, over: F.over, palm: [-c[0], -c[1], -c[2]], z: [c[8], c[9], c[10]], b: [F.head[0], F.headY, F.head[1]], fore: [disc[12], disc[13], disc[14]], p: [0, 1, 2].map(i => c[12 + i] - c[4 + i] * TUNE.lever), up: [disc[4], disc[5], disc[6]]});
+  const disc = discPose(c, 'fore'), {level, lean} = foreTop(c); F.over = flipped(c, head, F.over);
+  grips.trail.push({t, over: F.over, palm: [-c[0], -c[1], -c[2]], z: [c[8], c[9], c[10]], b: [F.head[0], F.headY, F.head[1]], fore: [disc[12], disc[13], disc[14]], p: [0, 1, 2].map(i => c[12 + i] - c[4 + i] * TUNE.lever), level, lean, back: [...discPose(c, 'back').slice(4, 7)]});
   while (t - grips.trail[0].t > 400) grips.trail.shift();
 }
 export const isDown=(b,was,firm)=>!!b&&(b.value>0?b.value>(was?.35:firm?.9:.55):!!b.pressed);
-/* the disc in your hand, g = palm pose (z runs along the handle, x out of the back of the hand, y back up the arm).
-   The handle lies along the rim: handle level = disc flat, tip the handle and the disc tips with it.
-   Backhand: the disc sits in front of the fingers. Forehand: it comes out of the top (thumb end) of the controller. */
-export function discPose(g,grip,over){const X=[g[0],g[1],g[2]],Y=[g[4],g[5],g[6]],Z=[g[8],g[9],g[10]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],unit=a=>{const l=hyp(...a)||1;return a.map(v=>v/l)};
-  let n=[-Z[0]*Z[1],1-Z[1]*Z[1],-Z[2]*Z[1]];const L=hyp(...n),w=Math.max(0,.25-L); // a handle held straight up has no level side, so a backhand uses the back of the hand
-  if(grip==='fore'){ // start from the level side and roll around the handle toward the palm: not at all while the palm is up, all the way once it's turned over, straight up, or a hammer (over, 0 to 1)
-    const N=L>.01?unit(n):X.map(v=>-v),S=[Z[1]*N[2]-Z[2]*N[1],Z[2]*N[0]-Z[0]*N[2],Z[0]*N[1]-Z[1]*N[0]],a=Math.atan2(-dot(X,S),-dot(X,N)),q=clamp((Math.abs(a)-.79)/1.48,0,1);let k=a*(1-(1-q*q*(3-2*q))*(1-clamp((.5-L)/.4,0,1))*(1-over));if(over==null)k=a*clamp((.5-L)/.4,0,1); // no over: how it flies as a flick, always level with the handle
-    n=N.map((v,i)=>v*Math.cos(k)+S[i]*Math.sin(k))}
-  else n=unit(n.map((v,i)=>v+w*X[i]));
-  let c=[0,1,2].map(i=>-Y[i]-.5*X[i]);const k=dot(c,n);c=unit(c.map((v,i)=>v-k*n[i]));
-  const x=[n[1]*Z[2]-n[2]*Z[1],n[2]*Z[0]-n[0]*Z[2],n[0]*Z[1]-n[1]*Z[0]];
-  return new Float32Array([...x,0,...n,0,...Z,0,...[0,1,2].map(i=>g[12+i]+(grip==='fore'?-Z[i]*TUNE.foreOut:c[i]*.11)),1])}
+/* The disc in your hand, g = palm pose (z runs along the handle, x out of the back of the hand, y back up the arm). It's glued there: however the hand turns, the disc turns with it.
+   The handle lies along the rim. Forehand: the disc comes out of the top (thumb end) of the controller, and it's flat with the palm up.
+   Backhand: it sits in front of the fingers, and it's flat with the palm down and the wrist cocked back a little, the way a hand holds a bar. */
+const axes = g => [0, 4, 8].map(k => [g[k], g[k + 1], g[k + 2]]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const COCKED = 26.6 / 57.3; // how far back: raise it if a level backhand looks tipped down at the far edge
+export function discPose(g, grip) {
+  const [X, Y, Z] = axes(g), fore = grip === 'fore', s = Math.sin(COCKED), c = Math.cos(COCKED);
+  const top = fore ? X.map(v => -v) : X.map((v, i) => v * c - Y[i] * s), center = fore ? Z.map(v => -v * TUNE.foreOut) : Y.map((v, i) => (-v * c - X[i] * s) * .11);
+  return new Float32Array([...cross(top, Z), 0, ...top, 0, ...Z, 0, ...center.map((v, i) => g[12 + i] + v), 1]);
+}
+/* A forehand as it flies: level = the disc's top if only the handle's slope counted, lean = how much twisting the handle tips that top over, and which way */
+function foreTop(g) {
+  const [X, , Z] = axes(g), up = [-Z[0] * Z[1], 1 - Z[1] * Z[1], -Z[2] * Z[1]], L = hyp(...up), side = L > .01 ? unit(up) : X.map(v => -v), S = cross(Z, side);
+  const a = Math.atan2(-dot(X, S), -dot(X, side)), steep = clamp((.5 - L) / .4, 0, 1), k = a * steep; // a handle held nearly straight up has no level side, so there the palm decides
+  return {level: side.map((v, i) => v * Math.cos(k) + S[i] * Math.sin(k)), lean: S.map(v => v * Math.sin(a) * (1 - steep))};
+}
 /* is the disc upside down in your hand? Only with your palm turned over AND your hand up by your head (a hammer) or across to your left (a scoober).
    Low on your right it's always an ordinary flick, whatever your wrist does. g = hand, hm = head, was = last frame's answer. */
 export function flipped(g,hm,was){const k=was?1:0,up=g[13]-hm[13],l=hyp(hm[0],hm[2])||1,right=((g[12]-hm[12])*hm[0]+(g[14]-hm[14])*hm[2])/l;
@@ -55,9 +60,11 @@ function findSwing(grip,t){for(const look of[TUNE.swingLook,TUNE.swingLook+.12])
 function readSwing(grip,t){if(F.mode!=='live'||F.paused||F.run)return null;const w=findSwing(grip,t);if(!w)return null;
   const[x,y,z]=w.v,f=hyp(x,z),s=hyp(x,y,z);if(f<.3)return null;
   const p=grip==='fore'?w.at.fore:w.at.p,on=(a,b)=>clamp((a*-z+b*x)/f,-1,1),vel=Math.atan2(y,f),lead=grips.trail.filter(q=>q.t<=w.top.t&&w.top.t-q.t<=160),over=grip==='fore'&&w.top.over&&lead.filter(q=>q.over).length>lead.length*.6?w.top.over:null; // it has to be flipped through the wind-up too, so a wrist that rolls over late stays a flick. on = how much of something points to the right of your throw
-  let n=w.at.up,tilt=Math.asin(on(n[0],n[2])),nose=Math.asin(clamp(-(n[0]*x+n[2]*z)/f,-1,1)),el;
+  let n=grip==='fore'?w.at.level:w.at.back,tilt=Math.asin(on(n[0],n[2])),tipped=v=>Math.asin(clamp(-(v[0]*x+v[2]*z)/f,-1,1)),nose=tipped(n),el; // tipped = how far something points back at you: front edge up
   if(over){n=(w.at.over?w.at:w.top).palm;tilt=Math.atan2(on(n[0],n[2]),n[1]);el=over==='hammer'?clamp(.5*vel+.4,.14,.8):clamp(.5*vel+.18,.05,.7)} // you throw these up, though your hand is coming down
-  else{if(grip==='fore'){const Z=w.at.z,a=on(Z[0],Z[2]),k=clamp((Math.abs(a)/(hyp(Z[0],Z[2])||1)-.25)/.35,0,1);tilt+=(Math.atan2(-Z[1]*Math.sign(a),Math.abs(a))-tilt)*k;nose*=1-k} // handle partly toward the target: its slope is the outside edge's, with the front edge flat
+  else{if(grip==='fore'){const Z=w.at.z,a=on(Z[0],Z[2]),k=clamp((Math.abs(a)/(hyp(Z[0],Z[2])||1)-.25)/.35,0,1);tilt+=(Math.atan2(-Z[1]*Math.sign(a),Math.abs(a))-tilt)*k;nose*=1-k; // handle partly toward the target: its slope is the outside edge's, with the front edge flat
+      const lean=[0,1,2].map(i=>lead.reduce((sum,q)=>sum+q.lean[i],0)/(lead.length||1));tilt+=Math.asin(on(lean[0],lean[2]));nose+=TUNE.twistNose*tipped(lean)} // the twist you held through the swing, so a wrist that rolls over late doesn't count
+    else{const flat=tipped(w.at.level);nose=flat+TUNE.twistNose*(nose-flat)}
     el=.6*vel+.4*nose}
   return{rx:clamp((p[0]-F.base[0])/YD,-2.4,2.4),ry:clamp(-(p[2]-F.base[1])/YD,-2.4,2.4),rh:clamp((p[1]+(F.lift||0))/YD,.12,2.8),sw:{dx:x/f,dy:-z/f,h:fitArm(s),fit:!!armFit,arm:s,up:over?el:vel,el,tilt,grip,over}}} // a backhand let go while the trigger is still down: a throw only if the trigger follows right away
 function launch(h,th){const P=F.prac,was=P&&{...P,log:P.log.slice(),cal:P.cal&&copyOf(P.cal)},fit=armFit;grips.pend=null;throwAt(th);if(!F.run)return;
