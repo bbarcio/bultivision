@@ -83,7 +83,7 @@ textarea{width:100%;min-height:64px;margin-top:8px;font-size:16px;-webkit-user-s
 </section>
 <script>
 {'use strict';
-const VERSION='v0.9'; // shown on the start page and the VR menu: change it with every release
+const VERSION='v0.10'; // shown on the start page and the VR menu: change it with every release
 /* ===== 1. ENGINE =====================================================
    Everything is in yards. x runs 0..40 across the field, y runs 0..110
    (goal lines at 20 and 90). The offense always attacks toward higher y.
@@ -146,15 +146,17 @@ function move(p,tx,ty,top,stop){
    wind-tunnel lift, drag and tipping numbers it uses (Potts and Crowther, 2002). Metres and seconds; x right, y along the throw, z up.
    Fast, the air pushes the nose down; slow, it pushes the nose up. The spin turns that push sideways, so a fast flat flick drifts left and
    then straightens or fades back right as it slows, and a backhand does the opposite. */
-const LIFT=[-.225,-10,0,-3,.15,0,.45,5,.725,10,.975,15,1.2,20,1.45,25,1.675,30],DRAG=[.15,-10,.08,-3,.1,0,.15,5,.26,10,.39,15,.57,20,.75,25,.92,30],TIP=[-.038,-10,-.022,-5,-.014,-3,-.006,0,-.006,3,-.002,6,0,9,.01,12,.022,15,.044,20,.06,23,.084,26,.11,30];
+/* Below -10 and above 30 degrees nobody has published numbers, and an upside-down disc flies down there. Those ends are estimates,
+   with TIP set so a right-hander's hammer does what players see: out to the right, then back if it has the distance. */
+const LIFT=[0,-90,-.75,-45,-.7,-30,-.48,-20,-.225,-10,0,-3,.15,0,.45,5,.725,10,.975,15,1.2,20,1.45,25,1.675,30,1.2,45,0,90],DRAG=[1.15,-90,.85,-45,.5,-30,.3,-20,.15,-10,.08,-3,.1,0,.15,5,.26,10,.39,15,.57,20,.75,25,.92,30,1.15,45,1.3,90],TIP=[0,-90,-.19,-45,-.22,-30,-.19,-20,-.038,-10,-.022,-5,-.014,-3,-.006,0,-.006,3,-.002,6,0,9,.01,12,.022,15,.044,20,.06,23,.084,26,.11,30,.1,45,0,90];
 const wind=(a,x)=>{let i=3;while(i<a.length-1&&x>a[i])i+=2;return a[i-3]+(a[i-1]-a[i-3])*clamp((x-a[i-2])/(a[i]-a[i-2]),0,1)};
 function ultraStar(speed,up,nose,tilt,way,h){ // way: 1 forehand, -1 backhand
-  const X=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],unit=a=>{const l=hyp(...a)||1;return a.map(q=>q/l)},A=.058556,mass=.175,dia=.273,N=2,dt=TUNE.dt/N,W=.002352*TUNE.spin*Math.max(.8,speed/13.9),t=clamp(tilt||0,-1.3,1.3),a0=up+nose;
-  let v=[0,speed*Math.cos(up),speed*Math.sin(up)],p=[0,0,h],n=unit([Math.sin(t),-Math.sin(a0)*Math.cos(t),Math.cos(a0)*Math.cos(t)]);const out=[[0,0,h/.9144]];
+  const X=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],unit=a=>{const l=hyp(...a)||1;return a.map(q=>q/l)},A=.058556,mass=.175,dia=.273,N=2,dt=TUNE.dt/N,W=.002352*TUNE.spin*Math.max(.8,speed/13.9),t=tilt||0,a0=up+nose;
+  let v=[0,speed*Math.cos(up),speed*Math.sin(up)],p=[0,0,h],n=unit([Math.sin(t),-Math.sin(a0)*Math.cos(t),Math.cos(a0)*Math.cos(t)]);const out=[[0,0,h/.9144,...n]];
   for(let k=1;k<600*N;k++){const s=hyp(...v),d=v.map(q=>q/s),vn=v[0]*n[0]+v[1]*n[1]+v[2]*n[2],f=unit(v.map((q,i)=>q-vn*n[i])),left=X(n,f),at=-Math.asin(clamp(vn/s,-1,1))*57.3,q=.6125*s*s*A,l=unit(X(d,left)),
       tip=q*dia*wind(TIP,at)/W*way,dive=q*dia*Math.max(0,.004-.0004*at)/W,cl=q*wind(LIFT,at)/mass,cd=q*wind(DRAG,at)/mass;
     n=unit(n.map((c,i)=>c+(f[i]*dive-left[i]*tip)*dt));v=v.map((c,i)=>c+(cl*l[i]-cd*d[i]-(i===2?9.81:0))*dt);p=p.map((c,i)=>c+v[i]*dt);
-    if(k%N===0||p[2]<.03)out.push([p[1]/.9144,p[0]/.9144,Math.max(.03,p[2]/.9144)]);if(p[2]<.03)break}
+    if(k%N===0||p[2]<.03)out.push([p[1]/.9144,p[0]/.9144,Math.max(.03,p[2]/.9144),...n]);if(p[2]<.03)break}
   out.push(out[out.length-1]);return out}
 
 class Rep{
@@ -258,10 +260,10 @@ class Rep{
     else{ex=th.x;ey=th.y;let best=1e9;this.o.forEach((q,i)=>{if(i===this.T)return;const s=hyp(ex-q.x-q.vx*.5,ey-q.y-q.vy*.5);if(s<best){best=s;to=i}})}
     const l=hyp(ex-T.x,ey-T.y);if(l>TUNE.maxThrow){ex=T.x+(ex-T.x)/l*TUNE.maxThrow;ey=T.y+(ey-T.y)/l*TUNE.maxThrow}
     return{ex,ey,to}}
-  /* your arm motion as a flight. sw = {dx,dy: direction, h: speed, el: upward angle, tilt: right edge down, grip}
-     pts = where the disc is each frame, in yards: [along your swing, to its right, height] */
+  /* your arm motion as a flight. sw = {dx,dy: direction, h: speed, el: upward angle, tilt: right edge down, grip, over: 'hammer' or 'scoober' if it's upside down}
+     pts = the disc each frame, in yards: [along your swing, to its right, height, then which way its top faces: right, along, up] */
   flight(sw,rh){const S=Math.min(34,4+2*sw.h*TUNE.swingGain+(sw.grip==='fore'&&!sw.fit?TUNE.snapFore:TUNE.snap)*Math.max(0,sw.h-6)**2),e=clamp(Math.sign(sw.el)*Math.max(0,Math.abs(sw.el)-.07),-.6,.6),
-      up=(TUNE.launch+Math.max(0,S-17)*.32)/57.3,pts=ultraStar(S*.9144*(1-.35*Math.max(0,e)),e+up,TUNE.noseUp/57.3,sw.tilt,sw.grip==='back'?-1:1,rh*.9144);
+      up=(TUNE.launch+Math.max(0,S-17)*.32)/57.3,pts=sw.over?ultraStar(S*.9144,sw.el,0,sw.tilt,1,rh*.9144):ultraStar(S*.9144*(1-.35*Math.max(0,e)),e+up,TUNE.noseUp/57.3,clamp(sw.tilt,-1.3,1.3),sw.grip==='back'?-1:1,rh*.9144);
     const z=clamp(rh-.25,.1,1.25);let k=pts.findIndex((p,i)=>i&&p[2]<=z&&p[2]<pts[i-1][2]);if(k<0)k=pts.length-1; // where it comes down to a catchable height: that's the throw's distance
     const[y,x]=pts[k],L=hyp(x,y)||.1;return{S,L,T:Math.max(.2,k*TUNE.dt),pts,side:x,dx:(sw.dx*y+sw.dy*x)/L,dy:(sw.dy*y-sw.dx*x)/L}}
   /* who goes for it: whoever can get there and is nearest to where it's headed */
@@ -277,7 +279,7 @@ class Rep{
     const around=best.dy>0&&best.dx*this.open<-.3,sp=around?TUNE.aroundSpeed:TUNE.discSpeed;
     this.disc={sx:best.sx,sy:best.sy,ex:a.ex,ey:a.ey,to:a.to,len:best.L,T:Math.max(.25,best.L/sp),t0:this.t,
       peak:.12+Math.max(0,best.L-8)*.055+Math.max(0,best.L-20)*.13,sh:rh,bend:best.L*(around?.1:.05)*-best.side,x:best.sx,y:best.sy,h:rh,around,blocked:best.c<TUNE.markSpan};
-    if(sw){const D=this.disc;Object.assign(D,{T:fl.T,pts:fl.pts,ux:sw.dx,uy:sw.dy,side:fl.side,grip:sw.grip,mph:Math.round(fl.S*2.045)});D.to=this.chaser()}
+    if(sw){const D=this.disc;Object.assign(D,{T:fl.T,pts:fl.pts,ux:sw.dx,uy:sw.dy,side:fl.side,grip:sw.grip,over:sw.over,mph:Math.round(fl.S*2.045)});D.to=this.chaser()}
     this.thrown=this.t;this.say('throw',this.disc.to);
   }
   end(kind,i){let gap=9;if(this.disc)this.d.forEach((q,j)=>{if(j!==this.T)gap=Math.min(gap,hyp(q.x-this.disc.x,q.y-this.disc.y))});
@@ -534,7 +536,7 @@ function judge(r){const R=r.result,O=F.play.o,k=r.thrown!=null?Math.floor(r.thro
   if(['dblock','drop','out'].includes(R.kind)){const w=windows(R.to),nx=w.find(a=>a[0]>T),pv=w.filter(a=>a[1]<=T).pop(),inn=w.find(a=>a[0]<=T&&a[1]>T);
     p=inn?`${nm(R.to)} was open, but that throw didn\u2019t lead them. `:nx&&(!pv||nx[0]-T<T-pv[1])?`Too early: ${nm(R.to)} came open ${Math.max(.1,nx[0]-T).toFixed(1)} s later. `:pv?`Too late: ${nm(R.to)}\u2019s window closed ${Math.max(.1,T-pv[1]).toFixed(1)} s earlier. `:`${nm(R.to)} never got open on that cut. `}
   if(others.length)p+=`Also open when you threw: ${others.map(nm).join(', ')}.`;
-  const D=r.disc,how=D?.grip?`${D.grip==='fore'?'Forehand':'Backhand'}, ${D.mph} mph. `:'';
+  const D=r.disc,how=D?.grip?`${D.over==='hammer'?'Hammer':D.over?'Scoober':D.grip==='fore'?'Forehand':'Backhand'}, ${D.mph} mph. `:'';
   return{h,p:how+(p.trim()||'Good read, thrown on time.')}}
 /* the who-was-open chart, used in the card and on the VR panel */
 function chart(c,x,y,w,h,fs){const O=F.play.o,rows=O.map((q,i)=>i).filter(i=>O[i].role!=='T').reverse(),rh=(h-fs*1.5)/rows.length,x0=x+fs*2.2,ww=w-fs*2.6,end=Math.max(10,F.sc.rep.t),X=t=>x0+t/end*ww,r=F.run;
@@ -577,10 +579,10 @@ const pracPlay={id:'practice',name:'Practice',force:'flick',stance:'under',cushi
 function practice(){F.prac={n:0,log:[],cal:null,msg:''};F.intro=false;F.play=pracPlay;F.init=undefined;F.seed=1;const rep=new Practice(pracPlay,1);rep.t=1e9;F.sc={rep,snaps:[],open:[[]],k:0,done:true};
   F.stages=[];F.si=0;F.run=null;F.t=0;F.mode='live';F.paused=false;F.slow=1;F.blink=9;F.toast='';F.verdict=null;F.mk=[];F.mp=[0,0,1.1];if(F.head)F.base=F.head.slice();F.panelAt=null;panelDirty=true}
 function pracThrow(th){const P=F.prac,c=P.cal,w=th.sw,r=new Practice(pracPlay,1);
-  if(c){c.v[c.k].push(w.arm);w.h=speedFor[c.k];w.el=0;w.fit=true}
+  if(c){c.v[c.k].push(w.arm);w.h=speedFor[c.k];w.el=0;w.fit=true;w.tilt=0;w.over=null}
   r.throwIt(th);r.finish();F.run=r;F.t=0;F.mode='flight';P.wait=.5;const D=r.disc,N=r.o.length*8;let top=0;for(const f of r.frames)if(f[N+3]>.5)top=Math.max(top,f[N+2]);
   const end=D.pts[D.pts.length-1],[lx,ly]=r.path(1e9); // where it comes down on the grass, a little past where it could be caught
-  P.log.unshift({n:++P.n,grip:w.grip,arm:w.arm*2.237,mph:D.mph,land:hyp(end[0],end[1]),yd:D.len,ft:top*3,up:w.up*57.3,tilt:w.tilt*57.3,bend:end[1],cal:c?REACH[c.k]:0,x:D.ex-20,y:D.ey-20,lx:lx-20,ly:ly-20});P.log.length=Math.min(P.log.length,6);P.msg='';
+  P.log.unshift({n:++P.n,grip:w.over||w.grip,arm:w.arm*2.237,mph:D.mph,land:hyp(end[0],end[1]),yd:D.len,ft:top*3,up:w.up*57.3,tilt:w.tilt*57.3,bend:end[1],cal:c?REACH[c.k]:0,x:D.ex-20,y:D.ey-20,lx:lx-20,ly:ly-20});P.log.length=Math.min(P.log.length,6);P.msg='';
   if(c&&c.v[c.k].length>=EACH&&++c.k>=3){const m=c.v.map(a=>a.slice().sort((p,q)=>p-q)[EACH>>1]);P.cal=null;
     if(okFit(m)){keepFit(m);P.msg='Calibrated to your arm. Throw a few to check it.'}else P.msg='Those three swings were too alike. A or X to try again.'}
   snd('throw');panelDirty=true}
@@ -601,7 +603,7 @@ function pracPanel(g,ft){const P=F.prac,c=P.cal,q=P.log[0],side=(v,u)=>Math.abs(
   g.fillText(c?`${['Soft and short.','A normal, comfortable throw.','Your hardest throw.'][c.k]}  Throw ${c.v[c.k].length+1} of ${EACH}.`:P.msg||(armFit?'Calibrated to your arm.':'Standard arm. Calibrate to fit it to yours.'),44,134);
   const X=[36,72,146,258,374,452,526,620,738,988],H=['#','Grip','Arm mph','Disc mph','Catch','Lands','High ft','Release','Disc tilt','Curve yd'];ft(28);g.fillStyle='#b9cdbd';H.forEach((t,i)=>{g.textAlign=i===9?'right':'left';g.fillStyle=i===4?'#5ef2ff':i===5?'#fff':'#b9cdbd';g.fillText(t,X[i],200)});
   g.textAlign='left';[['#5ef2ff','where it could be caught (yards)',44],['#fff','where it lands (yards)',520]].forEach(([k,t,x])=>{g.fillStyle=k;g.beginPath();g.arc(x+12,586,12,0,7);g.fill();g.fillText(t,x+36,596)});
-  P.log.forEach((q,m)=>{ft(m?30:34,m?600:700);g.fillStyle=m?'#cfe0d3':'#f4f1e4';[q.n,q.grip==='fore'?'Fore':'Back',q.arm.toFixed(0),q.mph,q.yd.toFixed(0),q.land.toFixed(0),q.ft.toFixed(0),Math.abs(q.up)<1?'level':`${Math.abs(q.up).toFixed(0)}\u00b0 ${q.up>0?'up':'down'}`,side(q.tilt),side(q.bend,1)].forEach((t,i)=>{g.textAlign=i===9?'right':'left';g.fillText(t,X[i],252+m*52)})});
+  P.log.forEach((q,m)=>{ft(m?30:34,m?600:700);g.fillStyle=m?'#cfe0d3':'#f4f1e4';[q.n,{fore:'Fore',back:'Back',hammer:'Ham',scoober:'Scoob'}[q.grip],q.arm.toFixed(0),q.mph,q.yd.toFixed(0),q.land.toFixed(0),q.ft.toFixed(0),Math.abs(q.up)<1?'level':`${Math.abs(q.up).toFixed(0)}\u00b0 ${q.up>0?'up':'down'}`,side(q.tilt),side(q.bend,1)].forEach((t,i)=>{g.textAlign=i===9?'right':'left';g.fillText(t,X[i],252+m*52)})});
   g.textAlign='left';if(!q){ft(34);g.fillStyle='#cfe0d3';g.fillText('Swing and let go. Your numbers show up here.',44,260)}
   ft(32);g.fillStyle='#ffd866';g.fillText(c?'A or X: take back the last throw     B or Y: stop':`A or X: calibrate     B or Y: menu${armFit?'     Left grip: clear calibration':''}`,44,660)}
 
@@ -655,11 +657,15 @@ function initGL(){
    `in vec3 d;out vec4 o;float n(float x){return sin(x*17.)*.5+sin(x*41.+1.)*.3+sin(x*97.+2.)*.2;}void main(){vec3 v=normalize(d);float e=v.y,az=atan(v.x,-v.z);vec3 c=mix(vec3(.80,.87,.88),vec3(.33,.57,.78),smoothstep(0.,.55,e));
     c+=vec3(.5,.42,.25)*pow(max(dot(v,normalize(vec3(.5,.8,.35))),0.),60.);
     float far=.075+.018*n(az+2.),mid=.050+.016*n(az*2.);if(e<far)c=vec3(.50,.63,.60);if(e<mid)c=mix(vec3(.24,.40,.31),vec3(.33,.48,.36),clamp(e/mid,0.,1.));o=vec4(c,1.);}`);
-  /* two meshes: a ball and a rounded rod running from y=0 to y=1 */
+  /* four meshes: a ball, a rounded rod running from y=0 to y=1, the disc, and the print on top of it */
   const lathe=(pts,n)=>{const v=[],ix=[];pts.forEach(([r,y,nr,ny])=>{for(let i=0;i<=n;i++){const a=i/n*Math.PI*2;v.push(Math.cos(a)*r,y,Math.sin(a)*r,Math.cos(a)*nr,ny,Math.sin(a)*nr)}});
     for(let j=0;j<pts.length-1;j++)for(let i=0;i<n;i++){const a=j*(n+1)+i,b=a+n+1;ix.push(a,b,a+1,b,b+1,a+1)}return{v,ix}};
   const ball=[];for(let i=0;i<=8;i++){const a=-Math.PI/2+i/8*Math.PI;ball.push([Math.cos(a),Math.sin(a),Math.cos(a),Math.sin(a)])}
   const rod=[[0,-.02,0,-1],[.7,.0,.6,-.8],[1,.08,1,-.1],[1,.92,1,.1],[.7,1,.6,.8],[0,1.02,0,1]];
+  /* the disc cut through the middle, in metres, from the center of the top, over the edge, around the rim and back underneath.
+     An Ultra-Star is 27.4 cm wide and about 3.8 cm tall; the rim's thickness is judged by eye. */
+  const disc=[[0,.012,0,1],[.06,.011,.04,1],[.095,.008,.12,1],[.118,.003,.3,.95],[.13,-.005,.75,.66],[.137,-.014,1,0],[.1355,-.022,.9,-.4],[.1315,-.026,.2,-1],[.1275,-.026,-.2,-1],[.1235,-.022,-1,-.1],[.1225,-.004,-1,0],[.1225,-.004,-.3,-1],[.113,.001,-.1,-1],[.06,.0085,0,-1],[0,.0095,0,-1]];
+  const print=[[0,.0135,0,1],[.045,.0131,.03,1],[.076,.0116,.08,1]];
   const MAX=700,mk=m=>{const vao=gl.createVertexArray();gl.bindVertexArray(vao);const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(m.v),gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,24,0);gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,3,gl.FLOAT,false,24,12);
     const e=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,e);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(m.ix),gl.STATIC_DRAW);
@@ -669,13 +675,15 @@ function initGL(){
   const qv=gl.createVertexArray();gl.bindVertexArray(qv);const qb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,qb);[[3,0],[2,12],[4,20],[1,36]].forEach(([n,o],i)=>{gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,gl.FLOAT,false,40,o)});
   const tex=()=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);return t};
   const fade=prog(`layout(location=0)in vec2 p;void main(){gl_Position=vec4(p,0.,1.);}`,`uniform float a;out vec4 o;void main(){o=vec4(.03,.08,.05,a);}`);
-  const g={fade,solid,ground,quad,sky,ball:mk(lathe(ball,20)),rod:mk(lathe(rod,10)),gv:flat([-200,-200,200,-200,-200,200,200,200]),sv:flat([-1,-1,3,-1,-1,3]),qv,qb,atlas:tex(),panel:tex()};
+  const g={fade,solid,ground,quad,sky,ball:mk(lathe(ball,20)),rod:mk(lathe(rod,10)),disc:mk(lathe(disc,40)),print:mk(lathe(print,32)),gv:flat([-200,-200,200,-200,-200,200,200,200]),sv:flat([-1,-1,3,-1,-1,3]),qv,qb,atlas:tex(),panel:tex()};
   G=g;makeAtlas();document.fonts?.ready.then(()=>{if(G)makeAtlas()});
 }
 function makeAtlas(){const c=document.createElement('canvas');c.width=1024;c.height=128;const g=c.getContext('2d');g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.font='700 118px "Barlow Semi Condensed","Arial Narrow",sans-serif';
   for(let i=0;i<10;i++)g.fillText(i,i*100+50,68);gl.bindTexture(gl.TEXTURE_2D,G.atlas);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);gl.generateMipmap(gl.TEXTURE_2D)}
 let Q=[];
 const put=(m,a,b,c,d,k)=>{if(m.c>=m.max)return;m.data.set([a[0],a[1],a[2],0,b[0],b[1],b[2],0,c[0],c[1],c[2],0,d[0],d[1],d[2],1,k[0],k[1],k[2],1],m.c++*20)};
+/* the disc, from its three directions (y = out of the top) and its center */
+const discAt=(x,y,z,p,k)=>{const f=a=>a.map(v=>v*k);for(const[m,c]of[[G.disc,[.90,1,1]],[G.print,[.25,.78,.86]]])put(m,f(x),f(y),f(z),p,c)};
 const ballAt=(p,r,k,ry)=>put(G.ball,[r,0,0],[0,ry||r,0],[0,0,r],p,k);
 function rodAt(p,q,r,k,r2,side){const y=[q[0]-p[0],q[1]-p[1],q[2]-p[2]],l=hyp(...y)||1e-4,n=y.map(v=>v/l);let s=side||(Math.abs(n[1])>.9?[1,0,0]:[0,1,0]);
   const dt=s[0]*n[0]+s[1]*n[1]+s[2]*n[2];s=s.map((v,i)=>v-n[i]*dt);const sl=hyp(...s)||1;s=s.map(v=>v/sl);const t=[s[1]*n[2]-s[2]*n[1],s[2]*n[0]-s[0]*n[2],s[0]*n[1]-s[1]*n[0]];
@@ -729,7 +737,7 @@ function world(dt){
   const fr=frames(),fi=clamp(F.t/TUNE.dt,0,fr.length-1),a=fr[Math.floor(fi)],b=fr[Math.min(fr.length-1,Math.floor(fi)+1)],u=fi%1,O=F.play.o,N=O.length,ti=O.findIndex(q=>q.role==='T'),T=partyOn()?F.party:O[ti];
   const L=k=>a[k]+(b[k]-a[k])*u,wx=k=>(L(k)-T.x)*YD,wz=k=>-(L(k+1)-T.y)*YD;
   const live=F.mode!=='report'&&!F.paused&&F.mode!=='ready',k=N*8,air=a[k+3]>.5;
-  const disc=[wx(k),L(k+2)*YD,wz(k)];G.ball.c=G.rod.c=0;Q=[];let held=null;if(F.party&&!F.paused)F.party.t+=dt;if(partyOn()){partyScene(dt);return cones(T)}
+  const disc=[wx(k),L(k+2)*YD,wz(k)];G.ball.c=G.rod.c=G.disc.c=G.print.c=0;Q=[];let held=null;if(F.party&&!F.paused)F.party.t+=dt;if(partyOn()){partyScene(dt);return cones(T)}
   const near=(x,z)=>air&&hyp(disc[0]-x,disc[2]-z)<1.9?disc:null,o={dt:live?dt*F.slow:0,t:F.t};
   const lay=F.run&&F.run.lay,lp=lay?clamp((F.t-lay.t)/.4,0,1):0;if(lay)lay.g=F.t>=F.run.t-1e-6?Math.min(1,lay.g+dt/.25):0;
   const got=lp&&F.run.result.kind==='catch'&&lay.j===F.run.result.i; // the diver is the one who catches it
@@ -746,7 +754,9 @@ function world(dt){
     someone(N+i,20+i,dx,dz,L(j+2),-L(j+3),i===ti?(xr&&F.body?[F.body[0]*YD,-F.body[1]*YD]:[F.piv*.62,0]):hyp(L(j+2),L(j+3))>1?[x,z]:[(x+disc[0])/2,(z+disc[2])/2],DEF,O[i].n,{...o,mark:i===ti&&hyp(dx,dz)<2.4,arm:mk?mk[2]*YD:1,reach:i!==ti?near(dx,dz):null})}
   if(F.hover&&F.hover.x!=null&&F.mode==='live')flatDisc((F.hover.x-T.x)*YD,-(F.hover.y-T.y)*YD,.6,[1,.85,.35,.8],2,.024);
   if(held)held.forEach((v,i)=>disc[i]=v); // it stays in the diver's hands
-  if(air||F.seat!=null){const s=.165,tl=air?.18:0;put(G.ball,[s,tl*s,0],[-.022*tl,.022,0],[0,0,s],disc,[.90,1,1]);put(G.ball,[s*.8,tl*s*.8,0],[0,.024,0],[0,0,s*.8],[disc[0],disc[1]+.004,disc[2]],[.25,.78,.86]);flatDisc(disc[0],disc[2],.22,[.03,.08,.04,.4],1,.014)}
+  if(air||F.seat!=null){const D=F.run&&F.run.disc,q=air&&D&&D.pts&&D.pts[clamp(Math.round((F.t-D.t0)/TUNE.dt),0,D.pts.length-1)];
+    let y=[-.18,.98,0];if(held||!air)y=[0,1,0];else if(q)y=[D.ux*q[4]+D.uy*q[3],q[5],D.ux*q[3]-D.uy*q[4]];const c=Math.abs(y[0])<.8?[1,0,0]:[0,0,1],k=c[0]*y[0]+c[2]*y[2],x=c.map((v,i)=>v-k*y[i]),l=hyp(...x);
+    discAt(x.map(v=>v/l),y,[(x[1]*y[2]-x[2]*y[1])/l,(x[2]*y[0]-x[0]*y[2])/l,(x[0]*y[1]-x[1]*y[0])/l],disc,1.2);flatDisc(disc[0],disc[2],.22,[.03,.08,.04,.4],1,.014)}
   if(F.seat==null&&!F.run){const far=xr&&F.off>1.35,fx=xr?TUNE.foot:0;flatDisc(fx,0,.13,far?[1,.45,.35,.9]:[.95,.95,.88,.7],1,.015);flatDisc(fx,0,1.55,far?[1,.45,.35,.9]:[.95,.95,.88,.28],2,.013)}
   if(F.prac)pracField();
   cones(T);
@@ -755,13 +765,13 @@ function cones(T){
   for(const[x,y]of[[0,20],[40,20],[0,90],[40,90],[0,0],[40,0],[0,110],[40,110]]){const X=(x-T.x)*YD,Z=-(y-T.y)*YD;rodAt([X,0,Z],[X,.32,Z],.10,[.98,.48,.12])}
 }
 function heldDisc(m){ /* m = matrix of hand or camera */
-  const R=i=>[m[i],m[i+1],m[i+2]],p=[m[12],m[13],m[14]],s=.137,x=R(0),y=R(4),z=R(8);put(G.ball,x.map(v=>v*s),y.map(v=>v*.018),z.map(v=>v*s),p,[.90,1,1]);put(G.ball,x.map(v=>v*s*.8),y.map(v=>v*.0205),z.map(v=>v*s*.8),p,[.25,.78,.86])}
-function flush(){for(const m of[G.ball,G.rod]){gl.bindBuffer(gl.ARRAY_BUFFER,m.inst);gl.bufferSubData(gl.ARRAY_BUFFER,0,m.data,0,m.c*20)}gl.bindBuffer(gl.ARRAY_BUFFER,G.qb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(Q),gl.DYNAMIC_DRAW)}
+  const R=i=>[m[i],m[i+1],m[i+2]];discAt(R(0),R(4),R(8),R(12),1)}
+function flush(){for(const m of[G.ball,G.rod,G.disc,G.print]){gl.bindBuffer(gl.ARRAY_BUFFER,m.inst);gl.bufferSubData(gl.ARRAY_BUFFER,0,m.data,0,m.c*20)}gl.bindBuffer(gl.ARRAY_BUFFER,G.qb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(Q),gl.DYNAMIC_DRAW)}
 function inv4(m){const o=new Float32Array(16),a=m,b=[a[0]*a[5]-a[1]*a[4],a[0]*a[6]-a[2]*a[4],a[0]*a[7]-a[3]*a[4],a[1]*a[6]-a[2]*a[5],a[1]*a[7]-a[3]*a[5],a[2]*a[7]-a[3]*a[6],a[8]*a[13]-a[9]*a[12],a[8]*a[14]-a[10]*a[12],a[8]*a[15]-a[11]*a[12],a[9]*a[14]-a[10]*a[13],a[9]*a[15]-a[11]*a[13],a[10]*a[15]-a[11]*a[14]],
   d=1/(b[0]*b[11]-b[1]*b[10]+b[2]*b[9]+b[3]*b[8]-b[4]*b[7]+b[5]*b[6]);
   [a[5]*b[11]-a[6]*b[10]+a[7]*b[9],a[2]*b[10]-a[1]*b[11]-a[3]*b[9],a[13]*b[5]-a[14]*b[4]+a[15]*b[3],a[10]*b[4]-a[9]*b[5]-a[11]*b[3],a[6]*b[8]-a[4]*b[11]-a[7]*b[7],a[0]*b[11]-a[2]*b[8]+a[3]*b[7],a[14]*b[2]-a[12]*b[5]-a[15]*b[1],a[8]*b[5]-a[10]*b[2]+a[11]*b[1],a[4]*b[10]-a[5]*b[8]+a[7]*b[6],a[1]*b[8]-a[0]*b[10]-a[3]*b[6],a[12]*b[4]-a[13]*b[2]+a[15]*b[0],a[9]*b[2]-a[8]*b[4]-a[11]*b[0],a[5]*b[7]-a[4]*b[9]-a[6]*b[6],a[0]*b[9]-a[1]*b[7]+a[2]*b[6],a[13]*b[1]-a[12]*b[3]-a[14]*b[0],a[8]*b[3]-a[9]*b[1]+a[10]*b[0]].forEach((v,i)=>o[i]=v*d);return o}
 function paint(vp){const T=partyOn()?F.party:F.play.o.find(q=>q.role==='T');gl.enable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.depthMask(true);
-  gl.useProgram(G.solid.p);gl.uniformMatrix4fv(G.solid.u.vp,false,vp);for(const m of[G.ball,G.rod]){gl.bindVertexArray(m.vao);gl.drawElementsInstanced(gl.TRIANGLES,m.n,gl.UNSIGNED_SHORT,0,m.c)}
+  gl.useProgram(G.solid.p);gl.uniformMatrix4fv(G.solid.u.vp,false,vp);for(const m of[G.ball,G.rod,G.disc,G.print]){gl.bindVertexArray(m.vao);gl.drawElementsInstanced(gl.TRIANGLES,m.n,gl.UNSIGNED_SHORT,0,m.c)}
   gl.useProgram(G.ground.p);gl.uniformMatrix4fv(G.ground.u.vp,false,vp);gl.uniform2f(G.ground.u.off,T.x,T.y);gl.bindVertexArray(G.gv);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
   gl.useProgram(G.sky.p);gl.depthFunc(gl.LEQUAL);gl.uniformMatrix4fv(G.sky.u.inv,false,inv4(vp));gl.bindVertexArray(G.sv);gl.drawArrays(gl.TRIANGLES,0,3);
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.useProgram(G.quad.p);gl.uniformMatrix4fv(G.quad.u.vp,false,vp);
@@ -813,7 +823,7 @@ function drawPanel(){const g=pc.getContext('2d');g.clearRect(0,0,1024,720);g.fil
   if(F.prac)pracPanel(g,ft);
   else if(F.mode==='report'){g.fillText(F.verdict.h,44,84);ft(34);g.fillStyle='#cfe0d3';wrap(g,F.verdict.p,44,134,936,40);chart(g,44,232,936,310,30);g.textAlign='left';g.textBaseline='alphabetic';ft(32);g.fillStyle='#ffd866';g.fillText(`Trigger: go again     A or X: slow replay     ${score()}`,44,606);
     g.fillStyle='#cfe0d3';ft(30);g.fillText(`B or Y: menu${F.stages.length>1?`     Stick: throw ${F.si+1} of ${F.stages.length}`:''}`,44,660)}
-  else{g.fillText(F.play.name,44,90);ft(44,700);g.textAlign='right';g.fillStyle='#ffd866';g.fillText(VERSION,980,88);g.textAlign='left';ft(38);ft(35);g.fillStyle='#cfe0d3';let y=140;for(const s of['Plant your left foot where you want to pivot.','Forehand: hold the right trigger, swing, let go.','Backhand: hold the right grip button, swing, let go.','Handle level = flat disc. Tilt the handle to curve it.','Let go without swinging and you keep the disc.','Left trigger: reset pivot     Left grip: show who is open','A or X: practice throws and calibrate','Left grip on this menu: gratuitous layouts '+(layouts?'on':'off'),'B or Y: defenders '+P().stance+'     Stick: change play'])y=wrap(g,s,44,y,936,42)+8;ft(44,700);g.fillStyle='#ffd866';g.fillText('Pull the trigger when your foot is set',44,672)}
+  else{g.fillText(F.play.name,44,90);ft(44,700);g.textAlign='right';g.fillStyle='#ffd866';g.fillText(VERSION,980,88);g.textAlign='left';ft(38);ft(35);g.fillStyle='#cfe0d3';let y=140;for(const s of['Plant your left foot where you want to pivot.','Forehand: hold the right trigger, swing, let go.','Backhand: hold the right grip button, swing, let go.','Hammer, scoober: trigger, palm over, hand high or left.','Handle level = flat disc. Tilt the handle to curve it.','Let go without swinging and you keep the disc.','Left trigger: reset pivot     Left grip: show who is open','A or X: practice throws and calibrate','Left grip on this menu: gratuitous layouts '+(layouts?'on':'off'),'B or Y: defenders '+P().stance+'     Stick: change play'])y=wrap(g,s,44,y,936,42)+8;ft(44,700);g.fillStyle='#ffd866';g.fillText('Pull the trigger when your foot is set',44,672)}
   gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,G.panel);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,pc);gl.generateMipmap(gl.TEXTURE_2D);gl.activeTexture(gl.TEXTURE0);panelDirty=false}
 /* ---- the real throw ----
    Right trigger held = forehand grip, right grip button held = backhand grip (it wins if both are down).
@@ -824,11 +834,15 @@ const isDown=(b,was,firm)=>!!b&&(b.value>0?b.value>(was?.35:firm?.9:.55):!!b.pre
 /* the disc in your hand, g = palm pose (z runs along the handle, x out of the back of the hand, y back up the arm).
    The handle lies along the rim: handle level = disc flat, tip the handle and the disc tips with it.
    Backhand: the disc sits in front of the fingers. Forehand: it comes out of the top (thumb end) of the controller. */
-function discPose(g,grip){const X=[g[0],g[1],g[2]],Y=[g[4],g[5],g[6]],Z=[g[8],g[9],g[10]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],unit=a=>{const l=hyp(...a)||1;return a.map(v=>v/l)};
-  let n=[-Z[0]*Z[1],1-Z[1]*Z[1],-Z[2]*Z[1]];const w=Math.max(0,.25-hyp(...n));n=unit(n.map((v,i)=>v+w*X[i])); // w: a handle held straight up has no level side, so use the palm
+function discPose(g,grip,over){const X=[g[0],g[1],g[2]],Y=[g[4],g[5],g[6]],Z=[g[8],g[9],g[10]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],unit=a=>{const l=hyp(...a)||1;return a.map(v=>v/l)};
+  let n=[-Z[0]*Z[1],1-Z[1]*Z[1],-Z[2]*Z[1]];const w=Math.max(0,.25-hyp(...n));n=over?X.map(v=>-v):unit(n.map((v,i)=>v+w*X[i])); // w: a handle held straight up has no level side, so use the palm
   let c=[0,1,2].map(i=>-Y[i]-.5*X[i]);const k=dot(c,n);c=unit(c.map((v,i)=>v-k*n[i]));
   const x=[n[1]*Z[2]-n[2]*Z[1],n[2]*Z[0]-n[0]*Z[2],n[0]*Z[1]-n[1]*Z[0]];
   return new Float32Array([...x,0,...n,0,...Z,0,...[0,1,2].map(i=>g[12+i]+(grip==='fore'?-Z[i]*TUNE.foreOut:c[i]*.11)),1])}
+/* is the disc upside down in your hand? Only with your palm turned over AND your hand up by your head (a hammer) or across to your left (a scoober).
+   Low on your right it's always an ordinary flick, whatever your wrist does. g = hand, hm = head, was = last frame's answer. */
+function flipped(g,hm,was){const k=was?1:0,up=g[13]-hm[13],l=hyp(hm[0],hm[2])||1,right=((g[12]-hm[12])*hm[0]+(g[14]-hm[14])*hm[2])/l;
+  if(-g[1]>.45+.2*k)return null;if(up>.05-.05*k||up>-.12-.06*k&&right>.05)return'hammer';return up>-.6-.06*k&&right<.03+.06*k?'scoober':null}
 /* how hard: the fastest moment just before you let go, averaged with its neighbours.
    which way: where the disc was heading as you let go. */
 function swing(t,key,look){const w=trail.filter(q=>t-q.t<=look*1000),v=[];
@@ -836,7 +850,7 @@ function swing(t,key,look){const w=trail.filter(q=>t-q.t<=look*1000),v=[];
   if(!v.length)return null;const top=v.reduce((a,b)=>b.s>a.s?b:a),sum=[0,0,0];let n=0;
   for(const q of v)if(Math.abs(q.at.t-top.at.t)<=26){n++;q.q.forEach((x,j)=>sum[j]+=x)}
   const s=hyp(...sum)/n,l=v.filter(q=>t-q.at.t<=TUNE.swingAim*1000);let d=[0,1,2].map(j=>l.reduce((a,q)=>a+q.q[j],0)/(l.length||1));if(hyp(...d)<s*.4||t-top.at.t>90)d=sum; // you had already stopped: use the swing itself
-  const m=hyp(...d)||1;return{v:d.map(x=>x/m*s),s,at:w[w.length-1]}}
+  const m=hyp(...d)||1;return{v:d.map(x=>x/m*s),s,at:w[w.length-1],top:top.at}}
 /* was that a throw? Measured against your head, so a pivot or a step doesn't count: your hand, or the disc in it, has to swing past your body. */
 function threw(t,key,look){const w=trail.filter(q=>t-q.t<=look*1000+110).map(q=>({t:q.t,p:q[key].map((v,i)=>v-q.b[i])})),e=w[w.length-1];let top=0,far=0;
   for(let i=2;i<w.length;i++){const k=(w[i].t-w[i-2].t)/1000;if(k<.004||t-w[i].t>look*1000)continue;const s=hyp(...w[i].p.map((v,j)=>(v-w[i-2].p[j])/k));if(s<25)top=Math.max(top,s)}
@@ -848,8 +862,12 @@ function findSwing(grip,t){for(const look of[TUNE.swingLook,TUNE.swingLook+.12])
 /* your swing as a throw, or null if it wasn't one */
 function readSwing(grip,t){if(F.mode!=='live'||F.paused||F.run)return null;const w=findSwing(grip,t);if(!w)return null;
   const[x,y,z]=w.v,f=hyp(x,z),s=hyp(x,y,z);if(f<.3)return null;
-  const p=grip==='fore'?w.at.fore:w.at.p,n=w.at.up,tilt=Math.asin(clamp((n[0]*-z+n[2]*x)/f,-1,1)),nose=Math.asin(clamp(-(n[0]*x+n[2]*z)/f,-1,1));
-  return{rx:clamp((p[0]-F.base[0])/YD,-2.4,2.4),ry:clamp(-(p[2]-F.base[1])/YD,-2.4,2.4),rh:clamp((p[1]+(F.lift||0))/YD,.12,2.8),sw:{dx:x/f,dy:-z/f,h:fitArm(s),fit:!!armFit,arm:s,up:Math.atan2(y,f),el:.6*Math.atan2(y,f)+.4*nose,tilt,grip}}}
+  const p=grip==='fore'?w.at.fore:w.at.p,on=(a,b)=>clamp((a*-z+b*x)/f,-1,1),vel=Math.atan2(y,f),lead=trail.filter(q=>q.t<=w.top.t&&w.top.t-q.t<=160),over=grip==='fore'&&w.top.over&&lead.filter(q=>q.over).length>lead.length*.6?w.top.over:null; // it has to be flipped through the wind-up too, so a wrist that rolls over late stays a flick. on = how much of something points to the right of your throw
+  let n=w.at.up,tilt=Math.asin(on(n[0],n[2])),nose=Math.asin(clamp(-(n[0]*x+n[2]*z)/f,-1,1)),el;
+  if(over){n=(w.at.over?w.at:w.top).palm;tilt=Math.atan2(on(n[0],n[2]),n[1]);el=over==='hammer'?clamp(.5*vel+.4,.14,.8):clamp(.5*vel+.24,.07,.7)} // you throw these up, though your hand is coming down
+  else{if(grip==='fore'){const Z=w.at.z,a=on(Z[0],Z[2]),k=clamp((Math.abs(a)/(hyp(Z[0],Z[2])||1)-.25)/.35,0,1);tilt+=(Math.atan2(-Z[1]*Math.sign(a),Math.abs(a))-tilt)*k;nose*=1-k} // handle partly toward the target: its slope is the outside edge's, with the front edge flat
+    el=.6*vel+.4*nose}
+  return{rx:clamp((p[0]-F.base[0])/YD,-2.4,2.4),ry:clamp(-(p[2]-F.base[1])/YD,-2.4,2.4),rh:clamp((p[1]+(F.lift||0))/YD,.12,2.8),sw:{dx:x/f,dy:-z/f,h:fitArm(s),fit:!!armFit,arm:s,up:over?el:vel,el,tilt,grip,over}}}
 let pend=null; // a backhand let go while the trigger is still down: a throw only if the trigger follows right away
 function launch(h,th){const P=F.prac,was=P&&{...P,log:P.log.slice(),cal:P.cal&&copyOf(P.cal)},fit=armFit;pend=null;throwAt(th);if(!F.run)return;
   F.hold=TUNE.takeBack;F.undo=()=>{if(P){Object.assign(P,was);if(armFit!==fit)keepFit(fit);F.t=0;panelDirty=true}F.run=null;F.stages[F.si]&&(F.stages[F.si].run=null);F.mode='live';for(let i=Math.round(F.t/TUNE.dt);i>=0&&!F.mk[i];i--)F.mk[i]=F.mp.slice();hud()};
@@ -870,7 +888,7 @@ function vrButton(k,h){
 function xrFrame(t,f){if(!xr)return;xr.requestAnimationFrame(xrFrame);const dt=clamp((t-last)/1000,.001,.05);last=t;
   const pose=f.getViewerPose(space);if(!pose)return;const lift=F.lift||0,hm=new Float32Array(pose.transform.matrix);F.head=[hm[12],hm[14]];F.headY=hm[13];if(!F.base)F.base=F.head.slice();hm[12]-=F.base[0];hm[14]-=F.base[1];F.off=hyp(hm[12]-TUNE.foot,hm[14]);F.body=[hm[12]/YD,-hm[14]/YD];hands=[];
   for(const s of xr.inputSources){if(s.targetRayMode!=='tracked-pointer')continue;const q=f.getPose(s.targetRaySpace,space),gp=s.gripSpace&&f.getPose(s.gripSpace,space);if(!q)continue;const m=q.transform.matrix,o=[m[12]-F.base[0],m[13]+lift,m[14]-F.base[1]],d=[-m[8],-m[9],-m[10]],h={id:s.handedness,o,d,buzz:(v,ms)=>s.gamepad?.hapticActuators?.[0]?.pulse?.(v,ms)?.catch?.(()=>{}),g:(()=>{const g=new Float32Array(gp?gp.transform.matrix:m);g[12]-=F.base[0];g[13]+=lift;g[14]-=F.base[1];return g})()};hands.push(h);
-    if(h.id==='right'){const c=gp?gp.transform.matrix:m,q=discPose(c,'fore');trail.push({t,b:[F.head[0],F.headY,F.head[1]],fore:[q[12],q[13],q[14]],p:[0,1,2].map(i=>c[12+i]-c[4+i]*TUNE.lever),up:[q[4],q[5],q[6]]});while(t-trail[0].t>400)trail.shift()}
+    if(h.id==='right'){const c=gp?gp.transform.matrix:m,q=discPose(c,'fore');F.over=flipped(c,pose.transform.matrix,F.over);trail.push({t,over:F.over,palm:[-c[0],-c[1],-c[2]],z:[c[8],c[9],c[10]],b:[F.head[0],F.headY,F.head[1]],fore:[q[12],q[13],q[14]],p:[0,1,2].map(i=>c[12+i]-c[4+i]*TUNE.lever),up:[q[4],q[5],q[6]]});while(t-trail[0].t>400)trail.shift()}
     const b=s.gamepad?.buttons||[],ax=s.gamepad?.axes||[],x=ax[2]??ax[0]??0,was=k=>held[s.handedness+k],now={trigger:isDown(b[0],was('trigger')),grip:isDown(b[1],was('grip'),s.handedness==='right'&&(was('trigger')||t-trigUp<400)),a:b[4]?.pressed,b:b[5]?.pressed,left:x<-.7,right:x>.7};
     for(const k in now){const id=s.handedness+k,mine=h.id==='right'&&(k==='trigger'||k==='grip'),playing=!F.intro&&F.mode!=='report'&&F.mode!=='replay';
       if(now[k]&&!held[id]){h.buzz(.4,30);if(mine&&playing){if(F.hold>0&&F.run)F.undo();pend=null;arm[k]=true}else vrButton(k,h)}
@@ -882,7 +900,7 @@ function xrFrame(t,f){if(!xr)return;xr.requestAnimationFrame(xrFrame);const dt=c
   world(dt);
   const show=F.intro||F.prac||F.mode==='report';if(show){if(F.prac)F.panelAt=[1.9,1.35,1.1,-.866,-.5]/* over your right shoulder, out of both throwing lanes */;else if(!F.panelAt){const y=Math.atan2(-hm[8],hm[10]*1);F.panelAt=[hm[12]+Math.sin(y)*0+-hm[8]/hyp(hm[8],hm[10])*1.15,Math.max(1.1,hm[13]+lift-.12),hm[14]-hm[10]/hyp(hm[8],hm[10])*1.15,hm[8]/hyp(hm[8],hm[10]),hm[10]/hyp(hm[8],hm[10])];panelDirty=true}
     if(panelDirty)drawPanel();const p=F.panelAt;face([p[0],p[1],p[2]],[p[4],0,-p[3]],[0,1,0],F.prac?.85:.62,F.prac?.598:.436,[0,0,1,1],[1,1,1,1],3)}else F.panelAt=null;
-  for(const h of hands){const m=h.g,p=[m[12],m[13],m[14]];ballAt(p,.035,[.8,.6,.46]);if(h===main&&!F.run)heldDisc(discPose(m,gripNow()))}
+  for(const h of hands){const m=h.g,p=[m[12],m[13],m[14]];ballAt(p,.035,[.8,.6,.46]);if(h===main&&!F.run)heldDisc(discPose(m,gripNow(),gripNow()==='fore'&&F.over))}
   /* stall count floats over the marker's head */
   if(F.mode==='live'&&!F.intro&&stallAt()>0){const s=String(Math.min(10,Math.ceil(stallAt()))),o=openSide(F.play),c=[(-o*TUNE.markX+F.mp[0])*YD,2.12,-(TUNE.markY+F.mp[1])*YD];for(let i=0;i<s.length;i++)face([c[0]+(i-(s.length-1)/2)*.17,c[1],c[2]],[1,0,0],[0,1,0],.09,.115,[+s[i]*100/1024,0,(+s[i]*100+100)/1024,1],[1,1,.95],0)}
   flush();const ly=xr.renderState.baseLayer;gl.bindFramebuffer(gl.FRAMEBUFFER,ly.framebuffer);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
