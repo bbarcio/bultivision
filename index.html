@@ -83,7 +83,7 @@ textarea{width:100%;min-height:64px;margin-top:8px;font-size:16px;-webkit-user-s
 </section>
 <script>
 {'use strict';
-const VERSION='v0.12.2'; // shown on the start page and the VR menu: change it with every release
+const VERSION='v0.12.3'; // shown on the start page and the VR menu: change it with every release
 /* ===== 1. ENGINE =====================================================
    Everything is in yards. x runs 0..40 across the field, y runs 0..110
    (goal lines at 20 and 90). The offense always attacks toward higher y.
@@ -507,10 +507,11 @@ function layout(r){const R=r.result,D=r.disc,N=r.o.length;if(!layouts||!D||D.T<.
    hit, hi = the time and frame it was decided; ground = when a knocked-down disc lands */
 function aftermath(r){const R=r.result,D=r.disc,k=R.kind;r.hit=r.t;r.hi=r.frames.length-1;if(!['dblock','block','drop'].includes(k))return;
   const N=r.o.length,K=N*8,j=(N+R.i)*4,dt=TUNE.dt,S=D.len/D.T,ux=(D.ex-D.sx)/(D.len||1),uy=(D.ey-D.sy)/(D.len||1);let f=r.frames[r.hi];if(k==='block'){const p=r.path(.1/D.T);f[K]=p[0];f[K+1]=p[1];f[K+2]=p[2]}
-  R.pick=k==='dblock'&&Math.random()<.5;const on=k==='block'?-1.5:S*(k==='drop'?.3:.22),side=k==='drop'?0:(Math.random()-.5)*5;let vx=ux*on-uy*side,vy=uy*on+ux*side,vh=k==='drop'?0:.3+Math.random()*1.2,t=0,end=R.pick?.8:3;if(k==='drop'){r.ground=0;end=.5}
+  R.pick=k==='dblock'&&Math.random()<.5;const on=k==='block'?-1.5:S*(k==='drop'?.12:.22),side=k==='drop'?0:(Math.random()-.5)*5;let vx=ux*on-uy*side,vy=uy*on+ux*side,pop=1.2+.05*S,vh=k==='drop'?pop:.3+Math.random()*1.2,hits=0,t=0,end=R.pick?.8:3;if(k==='drop'){r.ground=0;hits=1}
   while((t+=dt)<end){const g=f.slice();for(let i=0;i<N*2;i++){if(i%N===r.T)continue;const q=i*4;g[q+2]*=.955;g[q+3]*=.955;g[q]+=g[q+2]*dt;g[q+1]+=g[q+3]*dt}
     if(R.pick){g[K]+=g[j]-f[j];g[K+1]+=g[j+1]-f[j+1]}
-    else{g[K]+=vx*dt;g[K+1]+=vy*dt;if(r.ground==null){vh-=10.7*dt;g[K+2]=Math.max(.04,g[K+2]+vh*dt);if(g[K+2]<=.04){r.ground=t;end=t+.45}}else{g[K+2]=Math.max(.04,g[K+2]-dt);vx*=.9;vy*=.9}}
+    else{g[K]+=vx*dt;g[K+1]+=vy*dt;if(hits<3){vh-=10.7*dt;g[K+2]=Math.max(.04,g[K+2]+vh*dt); // it pops up off the grass twice, lower each time, then lies there
+        if(g[K+2]<=.04&&vh<0){r.ground??=t;vh=hits++?pop*.4:pop*.7;vx*=.6;vy*=.6;if(hits>2)end=t+.35}}else{vx*=.85;vy*=.85}}
     r.frames.push(g);f=g;r.t+=dt}}
 function throwAt(th){if(F.mode!=='live'||F.paused||F.seat!=null||F.run)return;if(F.prac)return pracThrow(th);if(th.rx==null){th.rx=F.piv*TUNE.lunge||.35;th.ry=.1+Math.abs(F.piv)*.25}
   F.run=runThrow(F.play,F.seed,F.t,{...th,mx:F.mp[0],my:F.mp[1],arm:F.mp[2]},F.init);if(!F.run.disc){F.run=null;return}F.run.lay=layout(F.run);aftermath(F.run);F.stages[F.si].run=F.run;F.mode='flight';F.toast='';snd('throw');hud()}
@@ -597,7 +598,7 @@ function practice(){F.prac={n:0,log:[],cal:null,msg:''};F.intro=false;F.play=pra
   F.stages=[];F.si=0;F.run=null;F.t=0;F.mode='live';F.paused=false;F.slow=1;F.blink=9;F.toast='';F.verdict=null;F.mk=[];F.mp=[0,0,1.1];if(F.head)F.base=F.head.slice();F.panelAt=null;panelDirty=true}
 function pracThrow(th){const P=F.prac,c=P.cal,w=th.sw,r=new Practice(pracPlay,1);
   if(c){c.v[c.k].push(w.arm);w.h=speedFor[c.k];w.el=0;w.fit=true;w.tilt=0;w.over=null}
-  r.throwIt(th);r.finish();F.run=r;F.t=0;F.mode='flight';P.wait=.5;const D=r.disc,N=r.o.length*8;let top=0;for(const f of r.frames)if(f[N+3]>.5)top=Math.max(top,f[N+2]);
+  r.throwIt(th);r.finish();aftermath(r);F.run=r;F.t=0;F.mode='flight';P.wait=.3;const D=r.disc,N=r.o.length*8;let top=0;for(const f of r.frames)if(f[N+3]>.5)top=Math.max(top,f[N+2]);
   const end=D.pts[D.pts.length-1],[lx,ly]=r.path(1e9); // where it comes down on the grass, a little past where it could be caught
   P.log.unshift({n:++P.n,grip:w.over||w.grip,arm:w.arm*2.237,mph:D.mph,land:hyp(end[0],end[1]),yd:D.len,ft:top*3,up:w.up*57.3,tilt:w.tilt*57.3,bend:end[1],cal:c?REACH[c.k]:0,x:D.ex-20,y:D.ey-20,lx:lx-20,ly:ly-20});P.log.length=Math.min(P.log.length,6);P.msg='';
   if(c&&c.v[c.k].length>=EACH&&++c.k>=3){const m=c.v.map(a=>a.slice().sort((p,q)=>p-q)[EACH>>1]);P.cal=null;
@@ -705,6 +706,8 @@ function makeAtlas(){const c=document.createElement('canvas');c.width=1024;c.hei
 let Q=[];
 const put=(m,a,b,c,d,k)=>{if(m.c>=m.max)return;m.data.set([a[0],a[1],a[2],0,b[0],b[1],b[2],0,c[0],c[1],c[2],0,d[0],d[1],d[2],1,k[0],k[1],k[2],1],m.c++*20)};
 /* the disc, from its three directions (y = out of the top) and its center */
+/* how high the middle of the disc has to be for its rim to rest on the grass, tipped this way (y = its top side) */
+const discFloor=y=>.169*Math.sqrt(Math.max(0,1-y[1]*y[1]))+(y[1]>0?.034:.018)*Math.abs(y[1]);
 const discAt=(x,y,z,p,k)=>{const f=a=>a.map(v=>v*k);for(const[m,c]of[[G.disc,[.90,1,1]],[G.print,[.25,.78,.86]]])put(m,f(x),f(y),f(z),p,c)};
 const ballAt=(p,r,k,ry)=>put(G.ball,[r,0,0],[0,ry||r,0],[0,0,r],p,k);
 function rodAt(p,q,r,k,r2,side){const y=[q[0]-p[0],q[1]-p[1],q[2]-p[2]],l=hyp(...y)||1e-4,n=y.map(v=>v/l);let s=side||(Math.abs(n[1])>.9?[1,0,0]:[0,1,0]);
@@ -791,9 +794,11 @@ function world(dt){
   if(grab&&grab.rise&&!grab.off)disc[1]-=grab.rise*(1-grab.hang); // and brings it down as they land
   F.caught=grab&&disc.slice();if(held)held.forEach((v,i)=>disc[i]=v); // it stays in the diver's hands
   if(air||F.seat!=null){const D=F.run&&F.run.disc,q=air&&D&&D.pts&&D.pts[clamp(Math.round((F.t-D.t0)/TUNE.dt),0,D.pts.length-1)];
-    let y=[-.18,.98,0];if(held||!air)y=[0,1,0];else if(q)y=[D.ux*q[4]+D.uy*q[3],q[5],D.ux*q[3]-D.uy*q[4]];if(since>0&&res&&res.pick)y=[0,1,0];else if(since>0&&F.run.ground>0){const a=Math.PI*Math.min(1,since/F.run.ground);y=[0,Math.cos(a),Math.sin(a)]}else if(since>0&&F.run.ground===0)y=[0,1,0]; // a swatted disc tumbles and lands upside down
+    let y=[-.18,.98,0];if(held||!air)y=[0,1,0];else if(q)y=[D.ux*q[4]+D.uy*q[3],q[5],D.ux*q[3]-D.uy*q[4]];if(since>0&&res&&res.pick)y=[0,1,0];else if(since>0&&F.run.ground>0){const a=Math.PI*Math.min(1,since/F.run.ground);y=[0,Math.cos(a),Math.sin(a)]}else if(since>0&&F.run.ground===0){ // lands on its edge, rocks, and settles flat on whichever face is down
+      const h=hyp(y[0],y[2]),s=Math.min(1,since/.6),a=Math.atan2(h,Math.abs(y[1]))*Math.cos(9*since)*Math.exp(-3*since)*(1-s*s*(3-2*s)),up=y[1]<0?-1:1;y=[h?y[0]/h*Math.sin(a):0,up*Math.cos(a),h?y[2]/h*Math.sin(a):0]} // a swatted disc tumbles and lands upside down
+    if(!held&&!(grab&&!grab.off))disc[1]=Math.max(disc[1],discFloor(y))
     const c=Math.abs(y[0])<.8?[1,0,0]:[0,0,1],k=c[0]*y[0]+c[2]*y[2],x=c.map((v,i)=>v-k*y[i]),l=hyp(...x);
-    discAt(x.map(v=>v/l),y,[(x[1]*y[2]-x[2]*y[1])/l,(x[2]*y[0]-x[0]*y[2])/l,(x[0]*y[1]-x[1]*y[0])/l],disc,1.2);flatDisc(disc[0],disc[2],.22,[.03,.08,.04,.4],1,.014)}
+    F.lie=[disc[1],...y];discAt(x.map(v=>v/l),y,[(x[1]*y[2]-x[2]*y[1])/l,(x[2]*y[0]-x[0]*y[2])/l,(x[0]*y[1]-x[1]*y[0])/l],disc,1.2);flatDisc(disc[0],disc[2],.22,[.03,.08,.04,.4],1,.014)}
   if(F.seat==null&&!F.run){const far=xr&&F.off>1.35,fx=xr?TUNE.foot:0;flatDisc(fx,0,.13,far?[1,.45,.35,.9]:[.95,.95,.88,.7],1,.015);flatDisc(fx,0,1.55,far?[1,.45,.35,.9]:[.95,.95,.88,.28],2,.013)}
   if(F.prac)pracField();
   cones(T);
