@@ -13,8 +13,8 @@ async function open(t,{vr=false,size=[500,340],seed}={}){
   const start=async()=>{await page.waitForFunction(()=>window.FV);await page.click(vr?'#vr':'#step');await page.waitForTimeout(400)};
   await page.goto(site.url);await start();
   const wait=ms=>page.waitForTimeout(ms);
-  /* press and let go of a headset button: 0 trigger, 1 grip, 4 lower (A, X), 5 upper (B, Y) */
-  const press=async(button,hand='right')=>{await page.evaluate(([h,b])=>__x.btn[h][b]=1,[hand,button]);await wait(180);await page.evaluate(([h,b])=>__x.btn[h][b]=0,[hand,button]);await wait(220)};
+  /* press and let go of a headset button: 0 trigger, 1 grip, 4 lower (X, or A on the right), 5 upper (Y, or B) */
+  const press=async(button,hand=button>3?'left':'right')=>{await page.evaluate(([h,b])=>__x.btn[h][b]=1,[hand,button]);await wait(180);await page.evaluate(([h,b])=>__x.btn[h][b]=0,[hand,button]);await wait(220)};
   const until=(check,arg,timeout=20000)=>page.waitForFunction(check,arg,{timeout});
   return{page,wait,press,until,start};
 }

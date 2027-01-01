@@ -62,7 +62,7 @@ export class Rep{
     this.o.forEach((q,i)=>{
       if(i===this.T){q.vx=q.vy=0;return}
       if(this.disc&&this.disc.to===i){const D=this.disc; // running with the disc: stay in stride. Coming at it: attack it early.
-        const away=q.vx*(D.ex-D.sx)+q.vy*(D.ey-D.sy)>2.5*D.len&&hyp(D.ex-q.x,D.ey-q.y)>1.2;
+        const away=q.vx*(D.ex-D.sx)+q.vy*(D.ey-D.sy)>2.5*D.len&&hyp(D.ex-q.x,D.ey-q.y)>1.2&&this.inTime(q,[D.ex,D.ey],TUNE.reachO,D.t0+D.T-this.t);
         const p=away?[D.ex,D.ey]:this.meet(q,TUNE.reachO)||[D.ex,D.ey];move(q,p[0],p[1],TUNE.top,true);return}
       if(q.st==='fake'){if(q.fx===null){q.fx=q.x;q.fy=q.y}this.run(q,q.fx+q.jx*3,q.fy+q.jy*3,TUNE.top);if((q.x-q.fx)*q.jx+(q.y-q.fy)*q.jy>TUNE.jab*.6||this.t-q.t0>TUNE.fakeMax){q.st='go';q.sx=q.x;q.sy=q.y;this.say('break',i)}}
       else if(q.st==='go'){
@@ -105,8 +105,10 @@ export class Rep{
   /* first point on the disc's path this player can get to (rechecked every 6 frames) */
   meet(p,reach){if(p.mi===undefined||this.i-p.mi>=6){p.mi=this.i;p.mp=this.meetNow(p,reach)}return p.mp}
   meetNow(p,reach){const D=this.disc,e=this.t-D.t0;if(hyp(D.ex-p.x,D.ey-p.y)>D.len+12)return null;for(let s=Math.max(e,.05);s<=D.T+.3;s+=.08){const q=this.path(s/D.T);if(q[2]>TUNE.jump)continue;
-      const dx=q[0]-p.x,dy=q[1]-p.y,d=hyp(dx,dy),v=hyp(p.vx,p.vy),along=d>.01?(p.vx*dx+p.vy*dy)/d:0;
-      if(Math.max(0,d-reach*.7)/TUNE.top+(TUNE.top-clamp(along,-7,7))/TUNE.accel*.42*Math.min(1,d/3)<=s-e+.02)return q}return null}
+      if(this.inTime(p,q,reach,s-e))return q}return null}
+  /* can this player get a hand to that spot within that many seconds, from the way they're moving now? */
+  inTime(p,to,reach,time){const dx=to[0]-p.x,dy=to[1]-p.y,d=hyp(dx,dy),along=d>.01?(p.vx*dx+p.vy*dy)/d:0;
+    return Math.max(0,d-reach*.7)/TUNE.top+(TUNE.top-clamp(along,-7,7))/TUNE.accel*.42*Math.min(1,d/3)<=time+.02}
   aim(th){const T=this.o[this.T];let ex,ey,to=th.i;
     if(th.i!=null){const q=this.o[th.i];ex=q.x;ey=q.y;for(let k=0;k<6;k++){const s=hyp(ex-T.x,ey-T.y)/TUNE.discSpeed;ex=q.x+q.vx*s;ey=q.y+q.vy*s}}
     else{ex=th.x;ey=th.y;let best=1e9;this.o.forEach((q,i)=>{if(i===this.T)return;const s=hyp(ex-q.x-q.vx*.5,ey-q.y-q.vy*.5);if(s<best){best=s;to=i}})}
@@ -118,8 +120,10 @@ export class Rep{
       up=(TUNE.launch+Math.max(0,S-17)*.32)/57.3,pts=sw.over?ultraStar(S*.9144,sw.el,0,sw.tilt,1,rh*.9144):ultraStar(S*.9144*(1-.35*Math.max(0,e)),e+up,TUNE.noseUp/57.3,clamp(sw.tilt,-1.3,1.3),sw.grip==='back'?-1:1,rh*.9144);
     const z=clamp(rh-.25,.1,1.25);let k=pts.findIndex((p,i)=>i&&p[2]<=z&&p[2]<pts[i-1][2]);if(k<0)k=pts.length-1; // where it comes down to a catchable height: that's the throw's distance
     const[y,x]=pts[k],L=hyp(x,y)||.1;return{S,L,T:Math.max(.2,k*TUNE.dt),pts,side:x,dx:(sw.dx*y+sw.dy*x)/L,dy:(sw.dy*y-sw.dx*x)/L}}
-  /* who goes for it: whoever can get there and is nearest to where it's headed */
-  chaser(){const D=this.disc,near=q=>hyp(D.ex-q.x-q.vx*.5,D.ey-q.y-q.vy*.5);let to=null,b=1e9;
+  /* who goes for it: whoever can get to it and would have it pass closest if they kept running. Where it would land doesn't matter:
+     a hard throw just behind a cutter is still theirs. Someone who isn't cutting leaves it to a cutter who is about as close. */
+  chaser(){const D=this.disc,spots=[];for(let s=.05;s<=D.T+.3;s+=.08){const q=this.path(s/D.T);if(q[2]<=TUNE.jump)spots.push([q[0],q[1],s])}
+    const near=q=>Math.min(...spots.map(([x,y,s])=>{const on=Math.min(s,TUNE.carry);return hyp(x-q.x-q.vx*on,y-q.y-q.vy*on)}))+(q.st==='go'||q.st==='fake'?0:TUNE.leaveIt);let to=null,b=1e9;
     this.o.forEach((q,i)=>{if(i===this.T)return;const c=near(q)+(this.meetNow(q,TUNE.reachO)?0:100);if(c<b){b=c;to=i}});return to}
   throwIt(th){
     const T=this.o[this.T],M=this.d[this.T],rh=th.rh??1.1,arm=th.arm??1.1,sw=th.sw,fl=sw&&this.flight(sw,rh),a=sw?{ex:T.x+th.rx+fl.dx*fl.L,ey:T.y+th.ry+fl.dy*fl.L,to:null}:this.aim(th);let best=null;if(th.mx)M.x+=th.mx;if(th.my)M.y+=th.my;

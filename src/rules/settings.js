@@ -20,6 +20,8 @@ export const TUNE={
   bite:.3,          // he believes that first hard move for this long: raise it and fakes work better (s)
   beaten:1.2,       // so does being this far from where he wants to be (yd)
   discReact:.32,    // defenders notice the throw this much later (s)
+  carry:1.5,        // whose throw is it? It's judged as if everyone kept running for this long (s)
+  leaveIt:1.5,      // someone who isn't cutting leaves it to a cutter unless it's this much closer to them (yd)
   discSpeed:15.5, aroundSpeed:12.5, maxThrow:48,
   reachO:.95, reachD:.8, jump:2.65,
   markX:.85, markY:1.2, markSpan:.7, pivot:.9,

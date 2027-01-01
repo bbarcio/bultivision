@@ -21,11 +21,11 @@ export function pracThrow(th){const P=F.prac,c=P.cal,w=th.sw,r=new Practice(prac
   const end=D.pts[D.pts.length-1],[lx,ly]=r.path(1e9); // where it comes down on the grass, a little past where it could be caught
   P.log.unshift({n:++P.n,grip:w.over||w.grip,arm:w.arm*2.237,mph:D.mph,land:hyp(end[0],end[1]),yd:D.len,ft:top*3,up:w.up*57.3,tilt:w.tilt*57.3,bend:end[1],cal:c?REACH[c.k]:0,x:D.ex-20,y:D.ey-20,lx:lx-20,ly:ly-20});P.log.length=Math.min(P.log.length,6);P.msg='';
   if(c&&c.v[c.k].length>=EACH&&++c.k>=3){const m=c.v.map(a=>a.slice().sort((p,q)=>p-q)[EACH>>1]);P.cal=null;
-    if(okFit(m)){keepFit(m);P.msg='Calibrated to your arm. Throw a few to check it.'}else P.msg='Those three swings were too alike. Press the lower button to try again.'}
+    if(okFit(m)){keepFit(m);P.msg='Calibrated to your arm. Throw a few to check it.'}else P.msg='Those three swings were too alike. Press X to try again.'}
   snd('throw');app.panelDirty=true}
 export function pracButton(k,h){const P=F.prac,c=P.cal;
-  if(k==='a'){if(!c){P.cal={k:0,v:[[],[],[]]};P.msg=''}else{if(c.k&&!c.v[c.k].length)c.k--;c.v[c.k].pop()}} // a second press takes back the last throw
-  else if(k==='b'){if(c)P.cal=null;else{F.prac=null;F.intro=true;newRep();F.panelAt=null}}
+  if(k==='x'){if(!c){P.cal={k:0,v:[[],[],[]]};P.msg=''}else{if(c.k&&!c.v[c.k].length)c.k--;c.v[c.k].pop()}} // a second press takes back the last throw
+  else if(k==='y'){if(c)P.cal=null;else{F.prac=null;F.intro=true;newRep();F.panelAt=null}}
   else if(k==='grip'&&!c&&armFit){keepFit(null);P.msg='Calibration cleared. Standard arm.'}
   else if(k==='trigger'&&h.id==='left')F.base=F.head.slice();
   app.panelDirty=true}
@@ -42,4 +42,4 @@ export function pracPanel(g,ft){const P=F.prac,c=P.cal,q=P.log[0],side=(v,u)=>Ma
   g.textAlign='left';[['#5ef2ff','where it could be caught (yards)',44],['#fff','where it lands (yards)',520]].forEach(([k,t,x])=>{g.fillStyle=k;g.beginPath();g.arc(x+12,586,12,0,7);g.fill();g.fillText(t,x+36,596)});
   P.log.forEach((q,m)=>{ft(m?30:34,m?600:700);g.fillStyle=m?'#cfe0d3':'#f4f1e4';[q.n,{fore:'Fore',back:'Back',hammer:'Ham',scoober:'Scoob'}[q.grip],q.arm.toFixed(0),q.mph,q.yd.toFixed(0),q.land.toFixed(0),q.ft.toFixed(0),Math.abs(q.up)<1?'level':`${Math.abs(q.up).toFixed(0)}\u00b0 ${q.up>0?'up':'down'}`,side(q.tilt),side(q.bend,1)].forEach((t,i)=>{g.textAlign=i===9?'right':'left';g.fillText(t,X[i],252+m*52)})});
   g.textAlign='left';if(!q){ft(34);g.fillStyle='#cfe0d3';g.fillText('Swing and let go. Your numbers show up here.',44,260)}
-  ft(32);g.fillStyle='#ffd866';g.fillText(`Lower button (A, X): ${c?'take back the last throw':'calibrate'}     Upper (B, Y): ${c?'stop':'menu'}`,44,646);if(!c&&armFit)g.fillText('Left grip: clear calibration',44,690)}
+  ft(32);g.fillStyle='#ffd866';g.fillText(`Left hand     X: ${c?'take back the last throw':'calibrate'}     Y: ${c?'stop':'menu'}`,44,646);if(!c&&armFit)g.fillText('Left grip: clear calibration',44,690)}
