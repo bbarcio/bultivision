@@ -11,6 +11,7 @@ import {TUNE} from '../rules/settings.js';
 import {sizeFP} from '../screen/camera.js';
 import {ac, snd} from '../sound.js';
 import {aftermath, layout} from './aftermath.js';
+import {forgetLook, lookForDump} from './looking.js';
 import {marker} from './marker.js';
 import {pracThrow} from './practice.js';
 import {judge, showReport} from './report.js';
@@ -21,7 +22,7 @@ export function enter(seat){ac();F.on=true;F.seat=seat;F.yaw=0;F.pitch=-.04;F.ta
 export function leave(){F.on=false;$('fp').hidden=true;$('board').hidden=false;sizeBoard();panel()}
 export function newRep(){F.hold=0;F.stages=[];F.wait=1;F.blink=9;F.toast='';scene.yaws=[];$('rep').hidden=true;stage(F.tpl,null);F.mode='ready';hud()}
 function stage(play,init){F.hold=0;F.party=null;const seed=F.seat!=null?B.seed:1+(Math.random()*1e9|0);F.play=play;F.init=init;F.seed=seed;F.sc=scout(play,seed,init);F.run=null;F.t=0;F.paused=false;F.slow=1;F.panelAt=null;F.verdict=null;F.dumpLook=false;
-  F.mk=[];F.mp=[0,0,1.1];F.pivAt=[];F.want=0;F.piv=0;F.yaw=0;if(F.head&&!F.stages.length)F.base=F.head.slice();F.stages.push({play,init,seed,sc:F.sc,run:null,mk:F.mk});F.si=F.stages.length-1;lastCount=0}
+  F.mk=[];F.mp=[0,0,1.1];F.pivAt=[];F.want=0;F.piv=0;F.yaw=0;if(F.head&&!F.stages.length)F.base=F.head.slice();forgetLook();F.stages.push({play,init,seed,sc:F.sc,run:null,mk:F.mk});F.si=F.stages.length-1;lastCount=0}
 /* look back at any throw of the possession */
 export function review(k){F.party=null;k=clamp(k,0,F.stages.length-1);const g=F.stages[k];F.si=k;F.play=g.play;F.init=g.init;F.seed=g.seed;F.sc=g.sc;F.run=g.run;F.mk=g.mk;F.t=(g.run||g.sc.rep).t;F.verdict=g.verdict;F.mode='report';showReport()}
 export function hud(){const w=F.seat!=null,N=F.play.o.length,rep=F.mode==='report',play=!w&&!rep&&F.mode!=='replay'&&F.mode!=='party';$('ringsF').setAttribute('aria-pressed',F.rings);$('pause').textContent=F.paused?'Resume':'Pause';
@@ -29,7 +30,7 @@ export function hud(){const w=F.seat!=null,N=F.play.o.length,rep=F.mode==='repor
   $('hint').textContent=rep?'':w?`Through the eyes of ${F.seat>=N?'the defender on ':''}#${F.play.o[F.seat%N].n}`:F.mode==='ready'?'Pivot, then tap a receiver or open space. Drag to look.':F.mode==='replay'?'Half speed':F.toast;
 }
 export function throwAt(th){if(F.mode!=='live'||F.paused||F.seat!=null||F.run)return;if(F.prac)return pracThrow(th);if(th.rx==null){th.rx=F.piv*TUNE.lunge||.35;th.ry=.1+Math.abs(F.piv)*.25}
-  F.run=runThrow(F.play,F.seed,F.t,{...th,mx:F.mp[0],my:F.mp[1],arm:F.mp[2]},F.init);if(!F.run.disc){F.run=null;return}F.run.lay=layout(F.run);aftermath(F.run);F.stages[F.si].run=F.run;F.mode='flight';F.toast='';snd('throw');hud()}
+  F.run=runThrow(F.play,F.seed,F.t,{...th,mx:F.mp[0],my:F.mp[1],arm:F.mp[2]},F.init,F.sc.looks);if(!F.run.disc){F.run=null;return}F.run.lay=layout(F.run);aftermath(F.run);F.stages[F.si].run=F.run;F.mode='flight';F.toast='';snd('throw');hud()}
 function finishRep(){const r=F.run||F.sc.rep,g=F.stages[F.si];scoutSome(F.sc,1e9);
   if(F.mode==='replay'){F.mode='report';return showReport()}
   if(F.seat!=null)g.verdict={h:'End of the rep',p:'Same play, same defense, as often as you like.'};
@@ -57,7 +58,7 @@ export function stepFP(dt){
   if(F.mode==='hand'){if(F.blink>=.4){const n=carryOn(F.tpl,F.play,F.run);stage(n.play,n.init);F.mode='live';hud()}return}
   if(F.seat==null&&F.mode!=='replay'&&!app.xr){F.piv+=clamp(F.want-F.piv,-dt*4.5,dt*4.5)}
   if(F.prac){if(F.run&&(F.t+=dt)>=F.run.t){F.t=F.run.t;if((F.prac.wait-=dt)<=0){F.run=null;F.t=0;F.mode='live'}}return}
-  if(F.mode==='live'&&F.seat==null){const p=F.piv;if(app.xr)marker(dt,F.body||[0,0],F.hand||[.3,.3],F.handH||1.1);else marker(dt,[p*.68,0],[p*TUNE.lunge,.1+Math.abs(p)*.25],1.1)}
+  if(F.mode==='live'&&F.seat==null){lookForDump(dt);const p=F.piv;if(app.xr)marker(dt,F.body||[0,0],F.hand||[.3,.3],F.handH||1.1);else marker(dt,[p*.68,0],[p*TUNE.lunge,.1+Math.abs(p)*.25],1.1)}
   if(F.run&&F.run.t>F.run.hit&&!F.run.rang&&F.t>=F.run.hit){F.run.rang=true;snd(F.run.result.pick?'catch':'miss')}
   F.t+=dt*F.slow;const end=(F.run||F.sc.rep).t,c=stallCount();
   if(F.mode==='live'&&c!==lastCount){lastCount=c;if(c&&F.seat==null)snd('tick',c)}

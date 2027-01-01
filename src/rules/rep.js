@@ -1,5 +1,6 @@
-/* One rep: seven on seven, second by second. It depends only on the play, the seed and the throw, so the board,
+/* One rep: seven on seven, second by second. It depends only on the play, the seed, who you looked at and the throw, so the board,
    the first-person view, replays and the "who was open" check all agree. Nothing in rules/ touches the screen, sound or headset. */
+import {lookAt} from './dump.js';
 import {ultraStar} from './flight.js';
 import {clamp, hyp, rng} from './math.js';
 import {footwork, move} from './movement.js';
@@ -11,7 +12,8 @@ export const openSide=p=>p.force==='flick'?1:p.force==='backhand'?-1:0; // which
    He is drawn from these numbers and blocks with them, so he can only stop what you see him reach. */
 export function markPose(arm){const dip=clamp(.13+(.95-arm)*.55,.10,.42),sh=1.46-dip,up=clamp(arm-sh,-.52,.52);return{dip,sh,up,out:.21+Math.sqrt(.36-up*up)}}
 export class Rep{
-  constructor(play,seed,init){
+  constructor(play,seed,init,looks=[]){
+    this.looks=looks; // when you looked at a dump: {at: frame, i: who}
     this.play=play;this.t=0;this.i=0;this.frames=[];this.events=[];this.result=null;this.disc=null;
     const r=rng(seed||1);this.open=openSide(play);
     this.o=play.o.map((q,i)=>({who:athlete(numbers(play,i)),n:q.n,role:q.role,x:q.x,y:q.y,vx:0,vy:0,hx:q.x,hy:q.y,st:'hold',t0:0,gx:0,gy:0,fx:0,fy:0,alt:false,done:!q.cut,want:-1}));
@@ -145,6 +147,7 @@ export class Rep{
   step(){
     if(this.result)return false;
     this.t+=TUNE.dt;this.i++;
+    for(const l of this.looks)if(l.at===this.i)l.went=lookAt(this,l.i);
     this.offense();this.defense();
     if(this.stall0===null){const M=this.d[this.T],T=this.o[this.T];if(hyp(M.x-T.x,M.y-T.y)<3.3)this.stall0=this.t} // the count starts once the marker is within ten feet
     if(this.stall0!==null)this.count=this.t-this.stall0;

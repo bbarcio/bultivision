@@ -53,7 +53,7 @@ function readHead(pose) {
   const m = pose.transform.matrix;
   F.head = [m[12], m[14]]; F.headY = m[13]; if (!F.base) F.base = F.head.slice();
   const head = fromPivot(m);
-  F.off = hyp(head[12] - TUNE.foot, head[14]); F.body = [head[12] / YD, -head[14] / YD];
+  F.off = hyp(head[12] - TUNE.foot, head[14]); F.body = [head[12] / YD, -head[14] / YD]; F.facing = Math.atan2(-head[8], head[10]); // 0 = upfield, to the right is more
   return head;
 }
 /* One hand: o and d = where its pointer starts and goes, g = the hand from your pivot spot, raw = as the headset gave it */
