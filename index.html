@@ -83,7 +83,7 @@ textarea{width:100%;min-height:64px;margin-top:8px;font-size:16px;-webkit-user-s
 </section>
 <script>
 {'use strict';
-const VERSION='v0.12.1'; // shown on the start page and the VR menu: change it with every release
+const VERSION='v0.12.2'; // shown on the start page and the VR menu: change it with every release
 /* ===== 1. ENGINE =====================================================
    Everything is in yards. x runs 0..40 across the field, y runs 0..110
    (goal lines at 20 and 90). The offense always attacks toward higher y.
@@ -503,8 +503,17 @@ function layout(r){const R=r.result,D=r.disc,N=r.o.length;if(!layouts||!D||D.T<.
   const d=r.d.map((q,j)=>[j,q]).filter(([j,q])=>j!==r.T&&no(q)).sort((a,b)=>far(a[1])-far(b[1]))[0];if(d)who.push(N+d[0]);
   if(R.kind!=='catch'&&D.to!=null&&no(r.o[D.to]))who.push(D.to);
   return who.length?{j:who[Math.random()*who.length|0],t:r.t-.45,g:0}:null}
+/* let the play finish after the throw is decided. A defender comes down with it or knocks it away, a marker's block drops, a miss skids on the grass, and everyone slows down.
+   hit, hi = the time and frame it was decided; ground = when a knocked-down disc lands */
+function aftermath(r){const R=r.result,D=r.disc,k=R.kind;r.hit=r.t;r.hi=r.frames.length-1;if(!['dblock','block','drop'].includes(k))return;
+  const N=r.o.length,K=N*8,j=(N+R.i)*4,dt=TUNE.dt,S=D.len/D.T,ux=(D.ex-D.sx)/(D.len||1),uy=(D.ey-D.sy)/(D.len||1);let f=r.frames[r.hi];if(k==='block'){const p=r.path(.1/D.T);f[K]=p[0];f[K+1]=p[1];f[K+2]=p[2]}
+  R.pick=k==='dblock'&&Math.random()<.5;const on=k==='block'?-1.5:S*(k==='drop'?.3:.22),side=k==='drop'?0:(Math.random()-.5)*5;let vx=ux*on-uy*side,vy=uy*on+ux*side,vh=k==='drop'?0:.3+Math.random()*1.2,t=0,end=R.pick?.8:3;if(k==='drop'){r.ground=0;end=.5}
+  while((t+=dt)<end){const g=f.slice();for(let i=0;i<N*2;i++){if(i%N===r.T)continue;const q=i*4;g[q+2]*=.955;g[q+3]*=.955;g[q]+=g[q+2]*dt;g[q+1]+=g[q+3]*dt}
+    if(R.pick){g[K]+=g[j]-f[j];g[K+1]+=g[j+1]-f[j+1]}
+    else{g[K]+=vx*dt;g[K+1]+=vy*dt;if(r.ground==null){vh-=10.7*dt;g[K+2]=Math.max(.04,g[K+2]+vh*dt);if(g[K+2]<=.04){r.ground=t;end=t+.45}}else{g[K+2]=Math.max(.04,g[K+2]-dt);vx*=.9;vy*=.9}}
+    r.frames.push(g);f=g;r.t+=dt}}
 function throwAt(th){if(F.mode!=='live'||F.paused||F.seat!=null||F.run)return;if(F.prac)return pracThrow(th);if(th.rx==null){th.rx=F.piv*TUNE.lunge||.35;th.ry=.1+Math.abs(F.piv)*.25}
-  F.run=runThrow(F.play,F.seed,F.t,{...th,mx:F.mp[0],my:F.mp[1],arm:F.mp[2]},F.init);if(!F.run.disc){F.run=null;return}F.run.lay=layout(F.run);F.stages[F.si].run=F.run;F.mode='flight';F.toast='';snd('throw');hud()}
+  F.run=runThrow(F.play,F.seed,F.t,{...th,mx:F.mp[0],my:F.mp[1],arm:F.mp[2]},F.init);if(!F.run.disc){F.run=null;return}F.run.lay=layout(F.run);aftermath(F.run);F.stages[F.si].run=F.run;F.mode='flight';F.toast='';snd('throw');hud()}
 /* The marker shadows your body and the disc a beat late, hands at the disc's height, so you can
    move him and throw where he isn't. He always gives way: he keeps a disc's width off and never pins you.
    b = your body, d = the disc, both [right, upfield] in yards from the pivot; dh = disc height. */
@@ -518,7 +527,7 @@ function marker(dt,b,d,dh){
 function finishRep(){const r=F.run||F.sc.rep,g=F.stages[F.si];scoutSome(F.sc,1e9);
   if(F.mode==='replay'){F.mode='report';return showReport()}
   if(F.seat!=null)g.verdict={h:'End of the rep',p:'Same play, same defense, as often as you like.'};
-  else{g.verdict=judge(r);const ok=r.result.kind==='catch';snd(ok?'catch':'miss');
+  else{g.verdict=judge(r);const ok=r.result.kind==='catch';if(!r.rang)snd(ok?'catch':'miss');
     if(ok&&!r.result.goal&&after==='go'){F.mode='hand';F.blink=0;F.toast=`${r.result.gain>=0?'+'+r.result.gain:r.result.gain} yards. You\u2019re #${r.result.n} now.`;hud();return}
     F.tally[1]++;if(after==='go'?r.result.goal:ok)F.tally[0]++;
     if(after==='go'&&(r.result.goal||F.stages.length>1)){const n=F.stages.length,y0=F.stages[0].play.o.find(q=>q.role==='T').y,yd=Math.round((r.result.goal?r.disc.y:F.play.o.find(q=>q.role==='T').y)-y0);
@@ -532,7 +541,7 @@ function showReport(){$('rh').textContent=F.verdict.h;$('rp').textContent=F.verd
   if(!xr)drawReportCanvas();panelDirty=true;hud()}
 const score=()=>`${F.tally[0]} for ${F.tally[1]}`;
 function judge(r){const R=r.result,O=F.play.o,k=r.thrown!=null?Math.floor(r.thrown/.2):0,T=r.thrown,nm=i=>'#'+O[i].n;
-  let h=TITLE[R.kind],p='';
+  let h=R.pick?'Intercepted':TITLE[R.kind],p='';
   const others=T==null?[]:O.map((_,i)=>i).filter(i=>i!==R.to&&F.sc.open[i][k]);
   if(R.kind==='catch'){h=R.goal?`Goal to ${nm(R.i)}`:`Complete to ${nm(R.i)}, ${R.gain>=0?'+'+R.gain:R.gain} yards`;if(R.gap<TUNE.clean)p=`Tight: the defender was ${R.gap.toFixed(1)} yards away. `}
   else if(R.kind==='stall'){const first=O.map((_,i)=>[i,windows(i)[0]]).filter(a=>a[1]).sort((a,b)=>a[1][0]-b[1][0])[0];p=first?`First look you had: ${nm(first[0])} at ${first[1][0].toFixed(1)} s.`:'Nobody got open. Change the cuts or the matchups.'}
@@ -568,6 +577,7 @@ function stepFP(dt){
   if(F.seat==null&&F.mode!=='replay'&&!xr){F.piv+=clamp(F.want-F.piv,-dt*4.5,dt*4.5)}
   if(F.prac){if(F.run&&(F.t+=dt)>=F.run.t){F.t=F.run.t;if((F.prac.wait-=dt)<=0){F.run=null;F.t=0;F.mode='live'}}return}
   if(F.mode==='live'&&F.seat==null){const p=F.piv;if(xr)marker(dt,F.body||[0,0],F.hand||[.3,.3],F.handH||1.1);else marker(dt,[p*.68,0],[p*TUNE.lunge,.1+Math.abs(p)*.25],1.1)}
+  if(F.run&&F.run.t>F.run.hit&&!F.run.rang&&F.t>=F.run.hit){F.run.rang=true;snd(F.run.result.pick?'catch':'miss')}
   F.t+=dt*F.slow;const end=(F.run||F.sc.rep).t,c=Math.min(10,Math.ceil(stallAt()));
   if(F.mode==='live'&&c!==lastCount){lastCount=c;if(c&&F.seat==null)callStall(c)}
   if(F.t>=end){F.t=end;if(!(F.hold>0))finishRep()}}
@@ -710,18 +720,23 @@ let yaws=[],phases=[];
 function person(id,x,z,vx,vz,look,kit,n,o){
   const sp=hyp(vx,vz),run=clamp(sp/6,0,1),want=sp>1.2&&!o.mark&&!o.dive?Math.atan2(vx,-vz):Math.atan2(look[0]-x,-(look[1]-z));
   if(yaws[id]===undefined)yaws[id]=want;let dy=want-yaws[id];dy=Math.atan2(Math.sin(dy),Math.cos(dy));yaws[id]+=dy*Math.min(1,o.dt*9);phases[id]=(phases[id]||id)+sp*o.dt*2.05;
-  const a=yaws[id],f=[Math.sin(a),0,-Math.cos(a)],r=[Math.cos(a),0,Math.sin(a)],ph=phases[id],lean=run*.22+(o.mark?.12:0),dip=o.mark?markPose(o.arm).dip:.02+run*.05+Math.abs(Math.sin(ph))*run*.05;
-  const at=(F_,R_,U)=>[x+f[0]*F_+r[0]*R_,U,z+f[2]*F_+r[2]*R_],hip=.96-dip,sk=SKIN[id*7%5],hr=HAIR[id*5%4];
-  const chestF=lean*.55,sh=hip+.50;
+  const a=yaws[id],f=[Math.sin(a),0,-Math.cos(a)],r=[Math.cos(a),0,Math.sin(a)],ph=phases[id],lean=run*.22+(o.mark?.12:0);let dip=o.mark?markPose(o.arm).dip:.02+run*.05+Math.abs(Math.sin(ph))*run*.05;
+  /* making the catch: step in until the disc is within reach, crouch for a low one, jump for a high one. o.grab = {p: where it's caught, m: 0 to 1 as it arrives, hang: 1 in the air to 0 landed} */
+  let air=0,bend=0;const G_=o.grab;if(G_){const h=G_.p[1],s0=1.46-dip,w=h>1.75?.2:.3,v=Math.sqrt(.5*.5-w*w),low=clamp(s0-v-h,0,.62)*G_.arm;G_.rise=Math.max(0,h-v-s0);bend=low*.5*G_.m;dip+=low*G_.m;air=G_.rise*G_.m*(2-G_.m)*G_.hang;
+    const cF=lean*.55+low*.5,X=G_.p[0]-x-f[0]*cF,Z=G_.p[2]-z-f[2]*cF,l=hyp(X,Z),k=l>w?(1-w/l)*G_.m*G_.m*(3-2*G_.m):0;x+=X*k;z+=Z*k;G_.at=[x,z]}
+  const at=(F_,R_,U)=>[x+f[0]*F_+r[0]*R_,U+air,z+f[2]*F_+r[2]*R_],hip=.96-dip,sk=SKIN[id*7%5],hr=HAIR[id*5%4];
+  const chestF=lean*.55+bend,sh=hip+.50,squat=o.mark||bend>.05;
   flatDisc(x+.06,z+.04,.42,[.03,.08,.04,.42],1,.010);
   for(const s of[-1,1]){const w=Math.sin(ph+(s>0?0:Math.PI)),st=(o.mark?.24:.10),th=w*.62*run,H=at(0,s*.095,hip),K=at(Math.sin(th)*.45+.06*run+(o.mark?.14:.02),s*st,hip-Math.cos(th)*.44),kb=Math.max(0,Math.cos(ph+(s>0?0:Math.PI)))*1.25*run,A2=th-kb;
     const An=at(Math.sin(th)*.45+.06*run+(o.mark?.10:0)+Math.sin(A2)*.44,s*(st+.02),Math.max(.07,hip-Math.cos(th)*.44-Math.cos(A2)*.45));
-    if(o.mark){const v=(hip-.07)/2,fw=Math.sqrt(Math.max(.004,.45*.45-v*v));K.splice(0,3,...at(fw,s*.24,hip-v));An.splice(0,3,...at(.02,s*.27,.07))} // bent knees
+    if(squat){const v=(hip-.07)/2,fw=Math.sqrt(Math.max(.004,.45*.45-v*v));K.splice(0,3,...at(fw,s*.24,hip-v));An.splice(0,3,...at(.02,s*.27,.07))} // bent knees
     rodAt(H,K,.092,kit.short);rodAt(K,An,.055,sk);rodAt([An[0]-f[0]*.06,Math.max(.04,An[1]-.03),An[2]-f[2]*.06],[An[0]+f[0]*.17,Math.max(.035,An[1]-.045),An[2]+f[2]*.17],.045,[.92,.92,.95])}
   const P0=at(0,0,hip-.05),P1=at(chestF,0,sh+.05);rodAt(P0,at(chestF*.3,0,hip+.12),.155,kit.short,.115,r);rodAt(at(chestF*.12,0,hip+.05),P1,.20,kit.shirt,.125,r);
   const nk=at(chestF+.02,0,sh+.05),hd=at(chestF+.06+run*.03,0,sh+.225);rodAt(nk,hd,.05,sk);ballAt(hd,.105,sk,.128);ballAt([hd[0]-f[0]*.022,hd[1]+.035,hd[2]-f[2]*.022],.110,hr,.112);
   for(const s of[-1,1]){const S=at(chestF,s*.21,sh);let E,HN;
-    if(o.reach){const d=[o.reach[0]-S[0],o.reach[1]-S[1],o.reach[2]-S[2]],l=hyp(...d)||1,q=Math.min(l,.58);HN=[S[0]+d[0]/l*q,S[1]+d[1]/l*q,S[2]+d[2]/l*q];E=[(S[0]+HN[0])/2+r[0]*s*.06,(S[1]+HN[1])/2-.05,(S[2]+HN[2])/2+r[2]*s*.06]}
+    if(G_){const w=Math.sin(ph+(s>0?Math.PI:0))*run,b=.35+run*1.15,A=at(chestF+Math.sin(w*.8)*.28+Math.sin(b+w*.4)*.25,s*.23,sh-.27-Math.cos(b+w*.4)*.25),q=G_.m*G_.m*(3-2*G_.m)*G_.arm,t=[o.reach[0]+r[0]*s*.12,o.reach[1]-G_.rise*(1-G_.hang),o.reach[2]+r[2]*s*.12],d=t.map((v,i)=>v-S[i]),l=hyp(...d)||1,L=Math.min(l,.58);
+      HN=S.map((v,i)=>A[i]+(v+d[i]/l*L-A[i])*q);const bow=.5*Math.sqrt(Math.max(0,.34-hyp(...HN.map((v,i)=>v-S[i]))**2));E=S.map((v,i)=>(v+HN[i])/2+r[i]*s*bow*.5-(i===1?bow*.85:0));if(o.hands)o.hands.push(HN)}
+    else if(o.reach){const d=[o.reach[0]-S[0],o.reach[1]-S[1],o.reach[2]-S[2]],l=hyp(...d)||1,q=Math.min(l,.58);HN=[S[0]+d[0]/l*q,S[1]+d[1]/l*q,S[2]+d[2]/l*q];E=[(S[0]+HN[0])/2+r[0]*s*.06,(S[1]+HN[1])/2-.05,(S[2]+HN[2])/2+r[2]*s*.06]}
     else if(o.mark){const w=Math.sin(o.t*3.1+s)*.03,up=clamp(o.arm-sh+w,-.52,.52),la=Math.sqrt(.60*.60-up*up);HN=at(chestF+.14,s*(.21+la),sh+up);E=at(chestF+.05,s*(.21+la*.52),sh+up*.45-.04)}
     else{const w=Math.sin(ph+(s>0?Math.PI:0))*run,b=.35+run*1.15;E=at(chestF+Math.sin(w*.8)*.28-.03,s*.27,sh-.27+Math.abs(w)*.03);HN=at(chestF+Math.sin(w*.8)*.28+Math.sin(b+w*.4)*.25,s*.23,sh-.27-Math.cos(b+w*.4)*.25)}
     rodAt(S,at(chestF,s*.21,sh+.001).map((v,i)=>v+(E[i]-S[i])*.55),.066,kit.shirt);rodAt(S,E,.046,sk);rodAt(E,HN,.038,sk);ballAt(HN,.047,sk)}
@@ -750,18 +765,21 @@ function world(dt){
   const L=k=>a[k]+(b[k]-a[k])*u,wx=k=>(L(k)-T.x)*YD,wz=k=>-(L(k+1)-T.y)*YD;
   const live=F.mode!=='report'&&!F.paused&&F.mode!=='ready',k=N*8,air=a[k+3]>.5;
   const disc=[wx(k),L(k+2)*YD,wz(k)];G.ball.c=G.rod.c=G.disc.c=G.print.c=0;Q=[];let held=null;if(F.party&&!F.paused)F.party.t+=dt;if(partyOn()){partyScene(dt);return cones(T)}
-  const eye=xr&&F.body?[F.body[0]*YD,-F.body[1]*YD]:[0,0],near=(x,z)=>air&&hyp(disc[0]-x,disc[2]-z)<1.9?disc:null,o={dt:live?dt*F.slow:F.moved||0,t:F.t};
-  const lay=F.run&&F.run.lay,lp=lay?clamp((F.t-lay.t)/.4,0,1):0;if(lay)lay.g=F.t>=F.run.t-1e-6?Math.min(1,lay.g+dt/.25):0;
+  const eye=xr&&F.body?[F.body[0]*YD,-F.body[1]*YD]:[0,0],near=(x,z)=>air&&!(F.run&&F.run.hit!=null&&F.t>F.run.hit)&&hyp(disc[0]-x,disc[2]-z)<1.9?disc:null,o={dt:live?dt*F.slow:F.moved||0,t:F.t};
+  const lay=F.run&&F.run.lay,lp=lay?clamp((F.t-lay.t)/.4,0,1):0;if(lay)lay.g=F.t>=F.run.hit-1e-6?Math.min(1,lay.g+dt/.25):0;const last=fr[F.run&&F.run.hi!=null?F.run.hi:fr.length-1],since=F.run&&F.run.hit!=null?F.t-F.run.hit:0;
   const got=lp&&F.run.result.kind==='catch'&&lay.j===F.run.result.i; // the diver is the one who catches it
-  const someone=(j,id,x,z,vx,vz,look,kit,n,q)=>{if(!lp||lay.j!==j)return person(id,x,z,vx,vz,look,kit,n,q);
-    const e=fr[fr.length-1],K=N*8,W=(a,c)=>[(a-T.x)*YD,-(c-T.y)*YD],E=W(e[j*4],e[j*4+1]),D=W(e[K],e[K+1]);let d=[D[0]-E[0],D[1]-E[1]],l=hyp(...d);
+  const res=F.run&&F.run.result,gj=!res||F.prac?-1:res.kind==='catch'?res.i:res.kind==='dblock'?N+res.i:-1;let grab=null; // whoever gets to the disc puts their hands on it
+  if(gj>=0&&!(lay&&lay.j===gj)){const R=F.run,e=last,q=gj*4,m=clamp(1+since/Math.min(.4,R.hit-R.thrown),0,1),off=res.kind==='dblock'&&!res.pick;R.down=since<-1e-6?0:res.kind==='dblock'?Math.min(1,since/.35):Math.min(1,(R.down||0)+dt/.35);
+    const dx=since>0?L(q)-e[q]:0,dy=since>0?L(q+1)-e[q+1]:0;if(m)grab={p:[(e[k]+dx-T.x)*YD,e[k+2]*YD,-(e[k+1]+dy-T.y)*YD],m,hang:1-R.down*R.down,off,arm:off?clamp(1-since/.4,0,1):1}}
+  const someone=(j,id,x,z,vx,vz,look,kit,n,q)=>{if(grab&&j===gj)return person(id,x,z,vx,vz,look,kit,n,{...q,grab,reach:grab.off&&since>0?grab.p:disc,hands:F.hands=[]});if(!lp||lay.j!==j)return person(id,x,z,vx,vz,look,kit,n,q);
+    const e=last,K=N*8,W=(a,c)=>[(a-T.x)*YD,-(c-T.y)*YD],E=W(e[j*4],e[j*4+1]),D=W(e[K],e[K+1]);let d=[D[0]-E[0],D[1]-E[1]],l=hyp(...d);
     if(got&&hyp(e[j*4+2],e[j*4+3])>2){d=[e[j*4+2],-e[j*4+3]];l=hyp(...d)}if(l>.05){const a=Math.atan2(d[0],-d[1]);let t=a-(yaws[id]??a);t=Math.atan2(Math.sin(t),Math.cos(t));yaws[id]=a-t*(1-lp);look=[x+d[0]*50,z+d[1]*50];d=d.map(v=>v/l)}else d=[0,-1];
     if(got){const m=lp*lp*(3-2*lp);x+=(D[0]-d[0]*REACHED-E[0])*m;z+=(D[1]-d[1]*REACHED-E[1])*m}
-    const from=[G.ball.c,G.rod.c,Q.length];person(id,x,z,vx,vz,look,kit,n,{...q,dive:true,reach:[x,9,z]});const h=dive(id,x,z,lp,lay.g,from,got&&e[K+2]*YD);if(got&&F.t>=F.run.t-1e-6)held=h};
+    const from=[G.ball.c,G.rod.c,Q.length];person(id,x,z,vx,vz,look,kit,n,{...q,dive:true,reach:[x,9,z]});const h=dive(id,x,z,lp,lay.g,from,got&&e[K+2]*YD);if(got&&F.t>=F.run.hit-1e-6)held=h};
   for(let i=0;i<N;i++){const x=wx(i*4),z=wz(i*4),vx=L(i*4+2),vz=-L(i*4+3);
     const on=(F.rings||F.mode==='replay')&&F.sc.open[i][Math.floor(F.t/.2)]&&!(F.run&&F.mode==='report'); // open: a blue ring under them
     if(i!==F.seat&&!(i===ti&&F.seat==null))someone(i,i,x,z,vx,vz,[disc[0],disc[2]],OFF,O[i].n,{...o,reach:near(x,z)});
-    if(on&&i!==F.seat)flatDisc(x,z,.75,[.37,.95,1,.95],2,.02);
+    const spot=grab&&i===gj&&grab.at||[x,z];if(on&&i!==F.seat)flatDisc(spot[0],spot[1],.75,[.37,.95,1,.95],2,.02);
     if(F.hover&&F.hover.i===i&&F.mode==='live')flatDisc(x,z,.95,[1,.85,.35,.95],2,.024);
     const j=(N+i)*4,mk=i===ti&&F.seat==null&&F.mk[Math.min(F.mk.length-1,Math.round(F.t/TUNE.dt))]||null,dx=wx(j)+(mk?mk[0]*YD:0),dz=wz(j)-(mk?mk[1]*YD:0);if(F.prac||N+i===F.seat||(i===ti&&(F.mode==='report'||F.intro)&&F.seat==null))continue;
     someone(N+i,20+i,dx,dz,L(j+2),-L(j+3),i===ti?(xr&&F.body?[F.body[0]*YD,-F.body[1]*YD]:[F.piv*.62,0]):hyp(L(j+2),L(j+3))>1?[x,z]:[(x+disc[0])/2,(z+disc[2])/2],DEF,O[i].n,{...o,mark:i===ti&&hyp(dx,dz)<2.4,arm:mk?mk[2]*YD:1,reach:i!==ti?near(dx,dz):null})}
@@ -770,9 +788,11 @@ function world(dt){
       seen.push([a,up,ha]); // all as angles from your eye, so a number behind another one goes above it, however far back they are
       for(let m=0;m<n.length;m++){const q=(m-(n.length-1)/2)*h*1.5;face([x+rx[0]*q,1.65+up*d,z+rx[2]*q],rx,[0,1,0],h*.78,h,[+n[m]*100/1024,0,(+n[m]*100+100)/1024,1],on?[.37,.95,1]:[1,1,.95],0)}}}
   if(F.hover&&F.hover.x!=null&&F.mode==='live')flatDisc((F.hover.x-T.x)*YD,-(F.hover.y-T.y)*YD,.6,[1,.85,.35,.8],2,.024);
-  if(held)held.forEach((v,i)=>disc[i]=v); // it stays in the diver's hands
+  if(grab&&grab.rise&&!grab.off)disc[1]-=grab.rise*(1-grab.hang); // and brings it down as they land
+  F.caught=grab&&disc.slice();if(held)held.forEach((v,i)=>disc[i]=v); // it stays in the diver's hands
   if(air||F.seat!=null){const D=F.run&&F.run.disc,q=air&&D&&D.pts&&D.pts[clamp(Math.round((F.t-D.t0)/TUNE.dt),0,D.pts.length-1)];
-    let y=[-.18,.98,0];if(held||!air)y=[0,1,0];else if(q)y=[D.ux*q[4]+D.uy*q[3],q[5],D.ux*q[3]-D.uy*q[4]];const c=Math.abs(y[0])<.8?[1,0,0]:[0,0,1],k=c[0]*y[0]+c[2]*y[2],x=c.map((v,i)=>v-k*y[i]),l=hyp(...x);
+    let y=[-.18,.98,0];if(held||!air)y=[0,1,0];else if(q)y=[D.ux*q[4]+D.uy*q[3],q[5],D.ux*q[3]-D.uy*q[4]];if(since>0&&res&&res.pick)y=[0,1,0];else if(since>0&&F.run.ground>0){const a=Math.PI*Math.min(1,since/F.run.ground);y=[0,Math.cos(a),Math.sin(a)]}else if(since>0&&F.run.ground===0)y=[0,1,0]; // a swatted disc tumbles and lands upside down
+    const c=Math.abs(y[0])<.8?[1,0,0]:[0,0,1],k=c[0]*y[0]+c[2]*y[2],x=c.map((v,i)=>v-k*y[i]),l=hyp(...x);
     discAt(x.map(v=>v/l),y,[(x[1]*y[2]-x[2]*y[1])/l,(x[2]*y[0]-x[0]*y[2])/l,(x[0]*y[1]-x[1]*y[0])/l],disc,1.2);flatDisc(disc[0],disc[2],.22,[.03,.08,.04,.4],1,.014)}
   if(F.seat==null&&!F.run){const far=xr&&F.off>1.35,fx=xr?TUNE.foot:0;flatDisc(fx,0,.13,far?[1,.45,.35,.9]:[.95,.95,.88,.7],1,.015);flatDisc(fx,0,1.55,far?[1,.45,.35,.9]:[.95,.95,.88,.28],2,.013)}
   if(F.prac)pracField();
