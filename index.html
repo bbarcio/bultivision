@@ -83,7 +83,7 @@ textarea{width:100%;min-height:64px;margin-top:8px;font-size:16px;-webkit-user-s
 </section>
 <script>
 {'use strict';
-const VERSION='v0.12'; // shown on the start page and the VR menu: change it with every release
+const VERSION='v0.12.1'; // shown on the start page and the VR menu: change it with every release
 /* ===== 1. ENGINE =====================================================
    Everything is in yards. x runs 0..40 across the field, y runs 0..110
    (goal lines at 20 and 90). The offense always attacks toward higher y.
@@ -621,20 +621,20 @@ let au=null;function ac(){try{au=au||new(window.AudioContext||window.webkitAudio
 let crowd=null;
 async function mixCrowd(){const R=au.sampleRate,L=5.5,c=new OfflineAudioContext(1,R*L,R),rnd=(a,b)=>a+Math.random()*(b-a),mix=c.createGain(),swell=c.createGain(),low=c.createBiquadFilter(),echo=c.createConvolver(),wet=c.createGain(),dry=c.createGain();
   const ir=c.createBuffer(1,R*1.1,R),q=ir.getChannelData(0);for(let i=0;i<q.length;i++)q[i]=(Math.random()*2-1)*Math.exp(-i/R/.28);echo.buffer=ir;
-  low.type='lowpass';low.frequency.value=3200;wet.gain.value=.8;dry.gain.value=.3;mix.connect(dry).connect(swell);mix.connect(echo).connect(wet).connect(swell);swell.connect(low).connect(c.destination);
+  low.type='lowpass';low.frequency.value=4000;wet.gain.value=.8;dry.gain.value=.3;mix.connect(dry).connect(swell);mix.connect(echo).connect(wet).connect(swell);swell.connect(low).connect(c.destination);
   const e=swell.gain;e.setValueAtTime(.0001,0);e.exponentialRampToValueAtTime(.25,.12);e.linearRampToValueAtTime(1,.9);e.setValueAtTime(1,2.3);e.exponentialRampToValueAtTime(.3,4);e.linearRampToValueAtTime(0,L-.05);
-  for(const[F1,F2]of[[780,1250],[700,1120],[560,920],[860,1420]]){const a=c.createBiquadFilter(),b=c.createBiquadFilter(),h=c.createGain(),inn=c.createGain();a.type=b.type='bandpass';a.Q.value=3;b.Q.value=5;a.frequency.value=F1;b.frequency.value=F2;h.gain.value=.6;inn.connect(a).connect(mix);inn.connect(b).connect(h).connect(mix);
-    for(let k=0;k<20;k++){const o=c.createOscillator(),g=c.createGain(),f=k%2?rnd(230,430):rnd(120,230),s=rnd(0,.5),n=L-.1;o.type='sawtooth';o.frequency.setValueAtTime(f*.9,s);o.frequency.linearRampToValueAtTime(f*1.12,s+rnd(.5,1));for(let t=s+1.2;t<n;t+=rnd(.3,.6))o.frequency.linearRampToValueAtTime(f*rnd(.97,1.13),t);
+  for(const[F1,F2]of[[980,1600],[900,1450],[740,1200],[1080,1850]]){const a=c.createBiquadFilter(),b=c.createBiquadFilter(),h=c.createGain(),inn=c.createGain();a.type=b.type='bandpass';a.Q.value=3;b.Q.value=5;a.frequency.value=F1;b.frequency.value=F2;h.gain.value=.6;inn.connect(a).connect(mix);inn.connect(b).connect(h).connect(mix);
+    for(let k=0;k<20;k++){const o=c.createOscillator(),g=c.createGain(),f=k%3?rnd(330,620):rnd(190,320),s=rnd(0,.5),n=L-.1;o.type='sawtooth';o.frequency.setValueAtTime(f*.9,s);o.frequency.linearRampToValueAtTime(f*1.12,s+rnd(.5,1));for(let t=s+1.2;t<n;t+=rnd(.3,.6))o.frequency.linearRampToValueAtTime(f*rnd(.97,1.13),t);
       g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(rnd(.3,1),s+rnd(.3,.7));o.connect(g).connect(inn);o.start(s);o.stop(n)}}
   const cb=c.createBuffer(1,R*L,R),x=cb.getChannelData(0);for(let k=0;k<26;k++){const step=rnd(.17,.27),w=rnd(.5,1);for(let t=rnd(.2,.8);t<L-.3;t+=step*rnd(.9,1.1)){const i0=t*R|0;for(let i=0;i<R*.03;i++)x[i0+i]+=(Math.random()*2-1)*w*Math.exp(-i/R/.006)}}
   const cs=c.createBufferSource(),cf=c.createBiquadFilter(),cg=c.createGain();cs.buffer=cb;cf.type='bandpass';cf.frequency.value=1400;cf.Q.value=1.1;cg.gain.value=1.1;cs.connect(cf).connect(cg).connect(mix);cs.start();
-  const b=await c.startRendering(),y=b.getChannelData(0);let m=0;for(const v of y)m=Math.max(m,Math.abs(v));for(let i=0;i<y.length;i++)y[i]*=.75/m;return b}
+  const b=await c.startRendering(),y=b.getChannelData(0);let m=0;for(const v of y)m=Math.max(m,Math.abs(v));for(let i=0;i<y.length;i++)y[i]=.95*Math.tanh(2.2*y[i]/m);return b} // squeeze the peaks so the whole roar can be louder
 function cheer(){if(!crowd)return;const n=au.createBufferSource();n.buffer=crowd;n.connect(au.destination);n.start()}
 /* the marker counts out loud, if this browser has a voice, over a blip that climbs the scale each second. The last three are longer. */
 const talk=window.speechSynthesis;let primed=false;
 function hush(){try{talk?.cancel()}catch{}}
 function callStall(n){snd('tick',n);try{if(!talk)return;hush();const u=new SpeechSynthesisUtterance('stalling '+n);u.lang='en-US';u.rate=1.5;talk.speak(u)}catch{}}
-function snd(k,n=1){if(!au)return;if(k==='throw')hush();if(k==='cheer'){try{cheer()}catch{}return}try{const t=au.currentTime,o=au.createOscillator(),g=au.createGain(),[f,f2,d,v,ty]={tick:[1,1,n>7?.3:.12,.09,'triangle'].map((v,i)=>i<2?392*2**([0,2,4,5,7,9,11,12,14,16][n-1]/12):v),throw:[300,900,.22,.07,'sine'],catch:[180,90,.12,.35,'triangle'],miss:[200,110,.35,.12,'sawtooth']}[k];
+function snd(k,n=1){if(!au)return;if(k==='throw')hush();if(k==='cheer'){try{cheer()}catch{}return}try{const t=au.currentTime,o=au.createOscillator(),g=au.createGain(),[f,f2,d,v,ty]={tick:[1,1,n>7?.34:.16,.4,'triangle'].map((v,i)=>i<2?392*2**([0,2,4,5,7,9,11,12,14,16][n-1]/12):v),throw:[300,900,.22,.07,'sine'],catch:[180,90,.12,.35,'triangle'],miss:[200,110,.35,.12,'sawtooth']}[k];
   o.type=ty;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(au.destination);o.start(t);o.stop(t+d)}catch{}}
 
 /* ===== 6. DRAWING IN 3D ==============================================
@@ -704,7 +704,7 @@ function face(c,rx,uy,w,h,uv,k,m){const v=(a,b,U,V)=>Q.push(c[0]+rx[0]*w*a+uy[0]
   v(-1,-1,u0,v1);v(1,-1,u1,v1);v(1,1,u1,v0);v(-1,-1,u0,v1);v(1,1,u1,v0);v(-1,1,u0,v0)}
 const flatDisc=(x,z,r,k,m,y)=>face([x,y||.012,z],[1,0,0],[0,0,-1],r,r,[0,0,1,1],k,m);
 const SKIN=[[.80,.60,.46],[.55,.37,.26],[.90,.72,.58],[.68,.48,.35],[.42,.28,.20]],HAIR=[[.13,.09,.07],[.30,.18,.09],[.08,.07,.07],[.55,.38,.20]];
-const OFF={shirt:[.95,.94,.88],short:[.10,.27,.24],num:[.08,.25,.22]},GLOW={shirt:[.35,.95,1],short:[.2,.7,.95],num:[.03,.2,.3]},DEF={shirt:[.88,.29,.19],short:[.16,.12,.14],num:[1,.96,.90]};
+const OFF={shirt:[.95,.94,.88],short:[.10,.27,.24],num:[.08,.25,.22]},DEF={shirt:[.88,.29,.19],short:[.16,.12,.14],num:[1,.96,.90]};
 let yaws=[],phases=[];
 /* one athlete, built from rods: hips, chest, head, jointed arms and legs */
 function person(id,x,z,vx,vz,look,kit,n,o){
@@ -759,16 +759,16 @@ function world(dt){
     if(got){const m=lp*lp*(3-2*lp);x+=(D[0]-d[0]*REACHED-E[0])*m;z+=(D[1]-d[1]*REACHED-E[1])*m}
     const from=[G.ball.c,G.rod.c,Q.length];person(id,x,z,vx,vz,look,kit,n,{...q,dive:true,reach:[x,9,z]});const h=dive(id,x,z,lp,lay.g,from,got&&e[K+2]*YD);if(got&&F.t>=F.run.t-1e-6)held=h};
   for(let i=0;i<N;i++){const x=wx(i*4),z=wz(i*4),vx=L(i*4+2),vz=-L(i*4+3);
-    const on=(F.rings||F.mode==='replay')&&F.sc.open[i][Math.floor(F.t/.2)]&&!(F.run&&F.mode==='report'); // open: they glow blue
-    if(i!==F.seat&&!(i===ti&&F.seat==null))someone(i,i,x,z,vx,vz,[disc[0],disc[2]],on?GLOW:OFF,O[i].n,{...o,reach:near(x,z)});
-    if(on&&i!==F.seat){flatDisc(x,z,.75,[.37,.95,1,.95],2,.02);const X=x-eye[0],Z=z-eye[1],d=hyp(X,Z)||1;face([x,1,z],[-Z/d,0,X/d],[0,1,0],Math.max(.95,d*.045),Math.max(1.45,d*.06),[0,0,1,1],[.3,.85,1,.75],1)}
+    const on=(F.rings||F.mode==='replay')&&F.sc.open[i][Math.floor(F.t/.2)]&&!(F.run&&F.mode==='report'); // open: a blue ring under them
+    if(i!==F.seat&&!(i===ti&&F.seat==null))someone(i,i,x,z,vx,vz,[disc[0],disc[2]],OFF,O[i].n,{...o,reach:near(x,z)});
+    if(on&&i!==F.seat)flatDisc(x,z,.75,[.37,.95,1,.95],2,.02);
     if(F.hover&&F.hover.i===i&&F.mode==='live')flatDisc(x,z,.95,[1,.85,.35,.95],2,.024);
     const j=(N+i)*4,mk=i===ti&&F.seat==null&&F.mk[Math.min(F.mk.length-1,Math.round(F.t/TUNE.dt))]||null,dx=wx(j)+(mk?mk[0]*YD:0),dz=wz(j)-(mk?mk[1]*YD:0);if(F.prac||N+i===F.seat||(i===ti&&(F.mode==='report'||F.intro)&&F.seat==null))continue;
     someone(N+i,20+i,dx,dz,L(j+2),-L(j+3),i===ti?(xr&&F.body?[F.body[0]*YD,-F.body[1]*YD]:[F.piv*.62,0]):hyp(L(j+2),L(j+3))>1?[x,z]:[(x+disc[0])/2,(z+disc[2])/2],DEF,O[i].n,{...o,mark:i===ti&&hyp(dx,dz)<2.4,arm:mk?mk[2]*YD:1,reach:i!==ti?near(dx,dz):null})}
   if(F.mode==='replay'&&F.seat==null){// a number over each teammate, the same size to your eye at any distance, blue while open
-    const seen=[];for(const i of O.map((_,i)=>i).filter(i=>i!==ti).sort((a,b)=>hyp(wx(a*4)-eye[0],wz(a*4)-eye[1])-hyp(wx(b*4)-eye[0],wz(b*4)-eye[1]))){const x=wx(i*4),z=wz(i*4),X=x-eye[0],Z=z-eye[1],d=hyp(X,Z)||1,h=Math.max(.16,d*.024),a=Math.atan2(X,-Z),up=Math.max(0,...seen.filter(q=>Math.abs(q[0]-a)<.045).map(q=>q[1]+1)),rx=[-Z/d,0,X/d],n=String(O[i].n),on=F.sc.open[i][Math.floor(F.t/.2)];
-      seen.push([a,up]); // bunched up: the ones behind go higher
-      for(let m=0;m<n.length;m++){const q=(m-(n.length-1)/2)*h*1.5;face([x+rx[0]*q,2.1+h*(1+up*1.7),z+rx[2]*q],rx,[0,1,0],h*.78,h,[+n[m]*100/1024,0,(+n[m]*100+100)/1024,1],on?[.37,.95,1]:[1,1,.95],0)}}}
+    const seen=[];for(const i of O.map((_,i)=>i).filter(i=>i!==ti).sort((a,b)=>hyp(wx(a*4)-eye[0],wz(a*4)-eye[1])-hyp(wx(b*4)-eye[0],wz(b*4)-eye[1]))){const x=wx(i*4),z=wz(i*4),X=x-eye[0],Z=z-eye[1],d=hyp(X,Z)||1,h=Math.max(.16,d*.024),a=Math.atan2(X,-Z),ha=h/d,up=seen.filter(q=>Math.abs(q[0]-a)<(q[2]+ha)*.85).reduce((m,q)=>Math.max(m,q[1]+q[2]+ha),.45/d+ha),rx=[-Z/d,0,X/d],n=String(O[i].n),on=F.sc.open[i][Math.floor(F.t/.2)];
+      seen.push([a,up,ha]); // all as angles from your eye, so a number behind another one goes above it, however far back they are
+      for(let m=0;m<n.length;m++){const q=(m-(n.length-1)/2)*h*1.5;face([x+rx[0]*q,1.65+up*d,z+rx[2]*q],rx,[0,1,0],h*.78,h,[+n[m]*100/1024,0,(+n[m]*100+100)/1024,1],on?[.37,.95,1]:[1,1,.95],0)}}}
   if(F.hover&&F.hover.x!=null&&F.mode==='live')flatDisc((F.hover.x-T.x)*YD,-(F.hover.y-T.y)*YD,.6,[1,.85,.35,.8],2,.024);
   if(held)held.forEach((v,i)=>disc[i]=v); // it stays in the diver's hands
   if(air||F.seat!=null){const D=F.run&&F.run.disc,q=air&&D&&D.pts&&D.pts[clamp(Math.round((F.t-D.t0)/TUNE.dt),0,D.pts.length-1)];
