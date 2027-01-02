@@ -37,7 +37,7 @@ export class Rep{
       const g=this.guard(i,D,q.x,q.y,0,0);D.x=g[0];D.y=g[1];D.hips=Math.atan2(q.x-D.x,q.y-D.y);D.run=false;return D});
     if(!init)makeRoom(this);
     /* carrying on after a catch: everyone starts where they are, at the speed they had */
-    this.swing=init?.swing||0; // which side to attack right after a swing: 1 right, -1 left, 0 no swing
+    this.attack=this.swing=init?.swing||0; // which side to attack right after a swing: 1 right, -1 left, 0 no swing
     if(init){this.flow='look';init.o.forEach((q,i)=>Object.assign(this.o[i],i===this.T?{vx:0,vy:0}:q));init.d.forEach((q,i)=>Object.assign(this.d[i],q))}
     this.stall0=null;this.count=0;this.record();
   }

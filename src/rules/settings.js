@@ -55,6 +55,8 @@ export const TUNE={
   beatBy:2.5,               // and give up when a defender is this much closer to the space (yd)
   /* flow: one open cut right after a catch */
   flowFor:.5,               // if nobody is open within this long of the catch, the formation starts (s)
+  flowMin:7,                // the shortest one: less than this doesn't look like a cut (yd)
+  flowKeep:3,               // whoever was already cutting when it was caught is this much more likely to be the one
   flowRun:18,               // the longest flow cut (yd)
   flowWide:25,              // the longest one that goes across to the other half in a horizontal stack (yd)
   flowRoom:2.5,             // it never passes closer than this to a teammate (yd)
@@ -73,6 +75,7 @@ export const TUNE={
   swingRun:16,              // the farthest the dump runs for it (yd)
   swingLike:3,              // they take the swing unless the safe dump is better by more than this
   swungBy:5,                // the disc has to move this far sideways to count as a swing (yd)
+  swingOn:1,                // they keep attacking the break side while the disc is at least this far over on it (yd from the middle)
   swingNext:.9,             // the stack's next cutter goes this soon after the catch (s)
   swingSide:7,              // how much the first cut after it likes the break side
   goalNear:15,              // this close to the goal line, they cut into the end zone (yd)

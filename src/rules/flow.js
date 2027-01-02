@@ -29,8 +29,8 @@ export function flowMoves(rep) {
   rep.o.forEach((q, i) => {
     if (i === rep.T || q.role === 'D') return;
     const to = bestSpace(rep, i, all, {plus: (x, y) => {
-      const dx = x - q.x, dy = y - q.y, run = hyp(dx, dy); if (run < 4 || run > (cross(q, x) ? TUNE.flowWide : TUNE.flowRun) || cutsOff(rep, q, x, y) || clear[i]?.(x, y) === false) return null;
-      return (q.vx * dx + q.vy * dy) / run * TUNE.flowStride + (cross(q, x) ? TUNE.flowCross : 0) + (rep.swing ? rep.swing * Math.sign(x - line) * TUNE.swingSide : rep.open * Math.sign(x - T.x) * TUNE.openSide); // keeping up the run they're already on is quicker than turning round
+      const dx = x - q.x, dy = y - q.y, run = hyp(dx, dy); if (run < TUNE.flowMin || run > (cross(q, x) ? TUNE.flowWide : TUNE.flowRun) || cutsOff(rep, q, x, y) || clear[i]?.(x, y) === false) return null;
+      return (q.vx * dx + q.vy * dy) / run * TUNE.flowStride + (q.cutting ? TUNE.flowKeep : 0) + (cross(q, x) ? TUNE.flowCross : 0) + (rep.swing ? rep.swing * Math.sign(x - line) * TUNE.swingSide : rep.open * Math.sign(x - T.x) * TUNE.openSide); // keeping up the run they're already on is quicker than turning round
     }});
     if (to) wants.push({i, ...to});
   });
