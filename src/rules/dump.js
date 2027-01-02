@@ -1,7 +1,7 @@
 /* Look at your dump and they cut to open space. The front of a vertical stack is another handler, so they do the same. */
 import {hyp} from './math.js';
 import {TUNE} from './settings.js';
-import {bestSpace, busy, cut} from './offense.js';
+import {bestSpace, busy, cut, ringOf} from './offense.js';
 
 /* The swing, in a vertical stack: past the stack to the break side, the one the marker is guarding. The defenders are all set up for the other side. */
 function swingSpace(rep, i) {
@@ -11,7 +11,13 @@ function swingSpace(rep, i) {
 }
 /* The best spot for a dump: the swing if it's there. If not, somewhere close, and level with the thrower or behind. */
 export function dumpSpace(rep, i) {
+  const wide = wideSpace(rep, i); if (wide) return wide;
   const swing = swingSpace(rep, i), safe = safeSpace(rep, i); return swing && (!safe || swing.score > safe.score - TUNE.swingLike) ? swing : safe;
+}
+/* A handler waiting far across the field gets open over there, for the long swing. They don't run all the way in to you. */
+function wideSpace(rep, i) {
+  const T = rep.o[rep.T], q = rep.o[i], side = Math.sign(q.x - T.x); if ((q.x - T.x) * side < TUNE.handlerFar) return null;
+  return bestSpace(rep, i, ringOf(q, 12, [4, 6]), {plus: (x, y) => y > T.y + 1 || (x - T.x) * side < 9 ? null : 0});
 }
 function safeSpace(rep, i) {
   const T = rep.o[rep.T], q = rep.o[i], spots = [];
@@ -22,7 +28,7 @@ function safeSpace(rep, i) {
 function frontSpace(rep, i) {
   const T = rep.o[rep.T], q = rep.o[i], spots = [];
   for (let a = 30; a <= 105; a += 15) for (const r of [5, 7, 9, 11]) for (const side of [1, -1]) spots.push([T.x + Math.sin(a / 57.3) * r * side, T.y + Math.cos(a / 57.3) * r]);
-  return bestSpace(rep, i, spots, {plus: (x, y) => { const run = hyp(q.x - x, q.y - y); return run < 3 || run > 14 ? null : rep.open * Math.sign(x - T.x) * TUNE.openSide }});
+  return bestSpace(rep, i, spots, {close: true, plus: (x, y) => { const run = hyp(q.x - x, q.y - y); return run < 3 || run > 14 ? null : rep.open * Math.sign(x - T.x) * TUNE.openSide }});
 }
 /* who's at the front of the stack right now: the first one who isn't off on a cut */
 export const front = rep => rep.slots.find(i => !busy(rep.o[i]));

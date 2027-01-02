@@ -27,10 +27,16 @@ export function room(rep, i, x, y, around) {
 }
 /* The best of these spots to cut to, as {x, y, score}, or null. spots = [[x, y], ...] the formation would allow.
    deep = going away from the thrower is fine. plus(x, y) = anything else that makes a spot better or worse, or null if it's no good. */
-export function bestSpace(rep, i, spots, {deep = false, around = !!rep.swing, plus = () => 0} = {}) {
+/* The space around the thrower is for the handlers. A cutter's spot, and the way there, stay out of it. Hex has no handlers, so there it's only the spot, and closer. */
+export const handles = (rep, i) => rep.play.hex || rep.o[i].role === 'D';
+function tooClose(q, T, x, y) {
+  if (hyp(x - T.x, y - T.y) < TUNE.cutterClose) return true; if (hyp(q.x - T.x, q.y - T.y) < TUNE.cutterPass) return false; // already inside: any way out is fine
+  const dx = x - q.x, dy = y - q.y, u = clamp(((T.x - q.x) * dx + (T.y - q.y) * dy) / (dx * dx + dy * dy || 1), 0, 1); return hyp(q.x + dx * u - T.x, q.y + dy * u - T.y) < TUNE.cutterPass;
+}
+export function bestSpace(rep, i, spots, {deep = false, close = handles(rep, i), around = !!rep.swing, plus = () => 0} = {}) {
   const q = rep.o[i], T = rep.o[rep.T], from = hyp(q.x - T.x, q.y - T.y), going = rep.o.filter((p, j) => j !== i && busy(p)); let best = null;
   for (const [x, y] of spots) {
-    const d = hyp(x - T.x, y - T.y); if (x < 2 || x > FIELD.w - 2 || y < 2 || y > FIELD.len - 3 || d < 4.9 || going.some(p => hyp(p.gx - x, p.gy - y) < TUNE.space)) continue;
+    const d = hyp(x - T.x, y - T.y); if (x < 2 || x > FIELD.w - 2 || y < 2 || y > FIELD.len - 3 || d < 4.9 || !close && tooClose(q, T, x, y) || going.some(p => hyp(p.gx - x, p.gy - y) < TUNE.space)) continue;
     const extra = plus(x, y); if (extra == null) continue;
     const score = room(rep, i, x, y, around) + extra - (deep ? 0 : Math.max(0, d - from) * TUNE.stayClose);
     if (!best || score > best.score) best = {x, y, score};

@@ -3,7 +3,7 @@
    Every defender who can see you goes for the throw they think is coming. One running with their back to you never saw it. */
 import {hexRefill} from './hex.js';
 import {angle, clamp, hyp} from './math.js';
-import {bestSpace, busy, cut, ringOf} from './offense.js';
+import {bestSpace, busy, cut, handles, ringOf} from './offense.js';
 import {TUNE} from './settings.js';
 
 /* dir = which way you faked, 0 = upfield and to the right is more. Gives back whether anyone fell for it or changed their cut. */
@@ -18,9 +18,11 @@ export function pumpFake(rep, i, dir) {
 }
 /* the best open spot that is a real change of direction */
 function otherWay(rep, i) {
-  const q = rep.o[i], T = rep.o[rep.T], D = rep.d[i], moving = hyp(q.vx, q.vy) > 1, was = moving ? Math.atan2(q.vx, q.vy) : Math.atan2(q.gx - q.x, q.gy - q.y);
+  const q = rep.o[i], T = rep.o[rep.T], D = rep.d[i], goal = Math.atan2(q.gx - q.x, q.gy - q.y), now = Math.atan2(q.vx, q.vy);
+  const was = hyp(q.vx, q.vy) > 1 && Math.abs(angle(now, goal)) < 1 ? now : goal; // in the middle of their own fake step, it's where they're really going that counts
   const atYou = Math.abs(angle(was, Math.atan2(T.x - q.x, T.y - q.y))) < .5;
-  return bestSpace(rep, i, ringOf(q, 24, [8, 12]), {deep: atYou, plus: (x, y) => {
+  return bestSpace(rep, i, ringOf(q, 24, [8, 12]), {deep: atYou, close: true, plus: (x, y) => {
+    if (!handles(rep, i) && hyp(x - T.x, y - T.y) < TUNE.cutterClose) return null; // they still end up out of the handlers' space, but turning away from close in is fine
     const way = Math.atan2(x - q.x, y - q.y), turn = Math.abs(angle(way, was)), across = Math.abs(turn - Math.PI / 2) < .45, back = turn > 2; if (turn < 1.2 || hyp(x - T.x, y - T.y) > 38) return null;
     return ((atYou ? across : back) ? 2 : 0) - (D.vx * Math.sin(way) + D.vy * Math.cos(way)) * .3; // away from where their defender is headed
   }});

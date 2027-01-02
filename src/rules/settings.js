@@ -13,6 +13,9 @@ export const TUNE={
   settle:.15,       // after any other cut, turn back this soon (s)
   stayClose:.85,    // how much anyone not going deep minds ending up farther from the thrower than they started: higher brings them closer
   halo:3,           // nobody closer than this to the thrower
+  cutterHalo:5.5,   // and cutters are steered away from here, so they never get inside 5: that space is for the handlers
+  cutterClose:7,    // a cutter's spot is at least this far from the thrower (yd)
+  cutterPass:6,     // and the way there never passes closer than this
   space:6,          // two cutters may not attack spots closer than this
   shade:1.1,        // defender's step toward the open side
   shuffle:4.3,      // a defender's top speed sideways, hips square to the cutter (yd/s)
@@ -61,11 +64,17 @@ export const TUNE={
   /* vertical stack */
   backWaits:.6,             // the back of the stack has the first turn, and each place farther up waits this much longer (s)
   nextGoes:3,               // the next one goes when the last one has this far left to run (yd)
+  /* two handlers, in a horizontal stack */
+  handlerSide:5,            // with the disc this far off the middle, they both set up across the field from it (yd)
+  handlerBack:[4,12],       // how far behind the disc: the one near the middle, and the far one (yd)
+  handlerWide:7,            // and how much farther across the far one is (yd)
+  handlerFar:12,            // look at a handler this far across and they get open over there (yd)
   /* the swing: a dump past the stack to the break side */
   swingRun:16,              // the farthest the dump runs for it (yd)
   swingLike:3,              // they take the swing unless the safe dump is better by more than this
   swungBy:5,                // the disc has to move this far sideways to count as a swing (yd)
-  swingSide:3,              // how much the first cut after it likes the break side
+  swingNext:.9,             // the stack's next cutter goes this soon after the catch (s)
+  swingSide:7,              // how much the first cut after it likes the break side
   goalNear:15,              // this close to the goal line, they cut into the end zone (yd)
   farEnough:12,             // or, right after a catch, this far ahead of the disc (yd)
   inPlace:5,                // they start once they're this close to their place in the stack (yd)

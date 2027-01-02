@@ -93,10 +93,10 @@ export class Rep{
       else if(q.st==='clear'){this.run(q,q.hx,q.hy,TUNE.top*.85,true);if(hyp(q.x-q.hx,q.y-q.hy)<.6)q.st='hold'}
       else this.run(q,q.hx,q.hy,hyp(q.x-q.hx,q.y-q.hy)>2?TUNE.top:TUNE.jog,true); // getting into shape is urgent: run until they're nearly there
     });
-    /* personal space between teammates, and the 3-yard halo */
+    /* personal space between teammates, and room around the thrower */
     const N=this.o.length;for(let a=0;a<N;a++)for(let b=a+1;b<N;b++){const p=this.o[a],q=this.o[b];if(a===this.T||b===this.T)continue;
       const dx=q.x-p.x,dy=q.y-p.y,d=hyp(dx,dy);if(d<1.3&&d>.001){const k=(1.3-d)*.06/d;p.x-=dx*k;p.y-=dy*k;q.x+=dx*k;q.y+=dy*k}}
-    if(!this.disc)for(const q of this.o){if(q===T)continue;const dx=q.x-T.x,dy=q.y-T.y,d=hyp(dx,dy),h=q.role==='D'?TUNE.dumpHalo:TUNE.halo;if(d<h&&d>.01){const k=Math.min(h-d,.15);q.x+=dx/d*k;q.y+=dy/d*k}}
+    if(!this.disc)for(const[i,q]of this.o.entries()){if(q===T)continue;const dx=q.x-T.x,dy=q.y-T.y,d=hyp(dx,dy),h=q.role==='D'?TUNE.dumpHalo:this.play.hex||i===this.asked?TUNE.halo:TUNE.cutterHalo;if(d<h&&d>.01){const k=Math.min(h-d,.15);q.x+=dx/d*k;q.y+=dy/d*k}}
   }
   run(q,x,y,s,stop){move(q,...around(this,q,clamp(x,1,FIELD.w-1),clamp(y,1,FIELD.len-1)),s,stop)}
   /* back to the formation after a cut */

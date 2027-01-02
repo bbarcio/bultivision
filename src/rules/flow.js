@@ -7,6 +7,8 @@ import {clamp, hyp} from './math.js';
 import {bestSpace, busy, cut, whoGoes} from './offense.js';
 import {FIELD, TUNE} from './settings.js';
 
+/* Right after a swing, the stack doesn't wait for the first cutter to finish: the break side is only open until the defense shifts. */
+export const hurry = rep => !!rep.swing && rep.t >= TUNE.swingNext;
 /* would running there cut off a teammate? */
 const cutsOff = (rep, q, x, y) => rep.o.some((p, j) => {
   if (p === q || j === rep.T) return false;
@@ -21,7 +23,7 @@ function spots(rep) {
 /* Gives back true while the formation should wait. rep.flow = 'look' just after a catch, then who is cutting, then null */
 export function flowMoves(rep) {
   if (rep.flow == null) return false;
-  if (rep.flow !== 'look') { const q = rep.o[rep.flow]; if (busy(q) && !rep.leaving(q)) return true; rep.flow = null; return false }
+  if (rep.flow !== 'look') { const q = rep.o[rep.flow]; if (busy(q) && !rep.leaving(q)) return !hurry(rep); rep.flow = null; return false }
   if (rep.t > TUNE.flowFor) { rep.flow = null; return false }
   const T = rep.o[rep.T], all = spots(rep), wants = [], line = rep.o[rep.slots[2]]?.hx ?? T.x, cross = (q, x) => rep.pairs.length && x > FIELD.w / 2 !== q.hx > FIELD.w / 2, clear = rep.o.map((_, i) => crossing(rep, i));
   rep.o.forEach((q, i) => {

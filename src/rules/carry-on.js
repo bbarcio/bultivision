@@ -9,7 +9,11 @@ function lineUp(tpl,play,rep,i,X,Y){
   const j=rep.T,T0=tpl.o.find(q=>q.role==='T'),cut=tpl.o.filter(q=>q.role==='S'||q.role==='C'),dump=tpl.o.filter(q=>q.role==='D');
   const deep=Math.max(10,...cut.map(q=>q.y-T0.y)),sq=clamp((104-Y)/deep,.25,1); // squeeze the stack near the end zone
   const mid=x=>clamp(x+(X-T0.x)*.25,2.5,37.5),up=y=>clamp(Y+(y-T0.y)*(y>T0.y?sq:1),2,107);
-  const spot=q=>{if(q.role==='D'){let s=1;if(X+q.x-T0.x>38||X+q.x-T0.x<2)s=-1;const f=p=>p&&[clamp(X+(p[0]-T0.x)*s,2,38),clamp(Y+p[1]-T0.y,2,107)];return{f,x:f([q.x,q.y])[0],y:f([q.x,q.y])[1]}}
+  /* two handlers, and the disc is off to one side: one sets up near the middle, and the other farther back and farther across, so there's a swing */
+  const off=X-FIELD.w/2,across=-Math.sign(off),wide=Math.abs(off)>TUNE.handlerSide&&dump.length===2&&(dump[0].x-T0.x)*(dump[1].x-T0.x)<0;
+  const handler=q=>{const far=(q.x-T0.x)*across>0?1:0,x=X+across*(Math.max(8,Math.abs(off))+far*TUNE.handlerWide),y=Math.max(2,Y-TUNE.handlerBack[far]),s=Math.sign(T0.x-q.x)===-across?1:-1;
+    return{f:p=>p&&[clamp(x+(p[0]-q.x)*s,2,38),clamp(y+p[1]-q.y,2,107)],x,y}};
+  const spot=q=>{if(q.role==='D'&&wide)return handler(q);if(q.role==='D'){let s=1;if(X+q.x-T0.x>38||X+q.x-T0.x<2)s=-1;const f=p=>p&&[clamp(X+(p[0]-T0.x)*s,2,38),clamp(Y+p[1]-T0.y,2,107)];return{f,x:f([q.x,q.y])[0],y:f([q.x,q.y])[1]}}
     return{f:p=>p&&[mid(p[0]),up(p[1])],x:q.role==='S'?clamp(q.x-(X-FIELD.w/2)*TUNE.stackAway,2.5,37.5):mid(q.x),y:up(q.y)}}; // a stack sets up away from the disc, so the space to cut into is on the disc's side
   const free=new Set(rep.o.map((_,k)=>k).filter(k=>k!==i)),to=new Map(),near=(k,S)=>hyp(rep.o[k].x+rep.o[k].vx*.4-S.x,rep.o[k].y+rep.o[k].vy*.4-S.y);
   const give=(q,k)=>{to.set(q,k);free.delete(k)};
