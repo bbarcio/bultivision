@@ -9,7 +9,9 @@ export const TUNE={
   fakeMax:.45,      // longest a fake lasts (s)
   jab:1.2,          // a fake is one hard step this long, never a run (yd)
   dumpHalo:4.5,     // the dump and his defender stay at least about this far from you (yd)
-  carryOn:.55,      // keep running this long past the end of a cut (s)
+  carryOn:.55,      // after a deep cut, keep running this long past the end of it (s)
+  settle:.15,       // after any other cut, turn back this soon (s)
+  stayClose:.85,    // how much anyone not going deep minds ending up farther from the thrower than they started: higher brings them closer
   halo:3,           // nobody closer than this to the thrower
   space:6,          // two cutters may not attack spots closer than this
   shade:1.1,        // defender's step toward the open side
@@ -46,20 +48,30 @@ export const TUNE={
   spin:50,                  // how fast it spins at 31 mph (radians a second); harder throws spin faster
   hexGap:12,                // hex: how far apart neighbours stand (yd)
   hexTurn:150,              // how much the shape minds facing away from the middle of the field: higher turns it more, lower means less running
-  hexBeat:.8,               // someone new may go this often (s)
+  hexBeat:.5,               // someone new may go this often (s)
   hexCuts:2,                // but never more than this many at once
+  hexCut:[5,6.5,8],         // how long a cut can be (yd): they stay in their own area
+  hexWhole:4,               // and only when at least this many of the six are at their spots, so the shape shows
   pairLegs:3,               // diamond cuts: a pair swaps under and deep this many times, then rests
   pairRest:1.2,             // for at least this long (s)
   turnBack:.2,              // in every formation, the next cutter goes this soon after the last one gets there (s)
   stackAway:.25,            // vertical stack: how far it sets up away from the disc's side, as a share of how far the disc is off the middle
   followThrough:.25,        // after letting go, the thrower starts running this much later (s)
+  /* players are solid */
+  body:.7,                  // the middles of two players never get closer than this (yd)
+  bump:.6,                  // running into someone takes off this much speed each step (yd/s), so they brake instead of stopping dead
+  elbow:1,                  // they run around each other with about this much room (yd)
+  seeAhead:4,               // and start to turn this far before (yd)
   /* running away */
   bend:.3,                  // how far a deep cut bends to the side, as a share of how long it is: 0 = straight
   sideRoom:9,               // this close to a sideline (yards), they bend toward the middle instead
   /* the pull */
   pullWait:1.2,             // everyone stands on their line this long first (s)
   pullUp:[13,18],           // how steeply it leaves (degrees): higher hangs longer, so more of the defense gets down the field
-  pullRun:6.2,              // how fast your teammates run to their spots (yd/s)
+  pullDeep:10,              // it lands anywhere from this far into your end zone to this far in front of it (yd)
+  pullWide:6,               // and at least this far from either sideline
+  pullStep:1.3,             // you watch it go up from the line for this long, then a blink puts you under it (s)
+  pullRun:6.6,              // how fast your teammates run to their spots (yd/s)
   /* pump fakes */
   fakeSwing:1.8,            // your hand, or the disc in it, has to move at least this fast (m/s)
   fakePath:.1,              // and this far (m), then stop without letting go
@@ -68,6 +80,7 @@ export const TUNE={
   lookWide:.4,              // look within this much of a dump and it counts (radians; .4 is about 23 degrees)
   lookFor:.25,              // for at least this long (s)
   lookReact:.2,             // and they start their cut this much later (s)
+  diveD:.7,                 // how often a defender running at the disc lays out to block it, when layouts are on
   layouts:.3,               // how often a throw gets a gratuitous layout, when they're on
   party:5,                  // how long the team celebrates a goal before the report comes up (s)
   stall:10

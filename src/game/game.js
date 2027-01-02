@@ -23,8 +23,8 @@ export function enter(seat){ac();F.on=true;F.seat=seat;F.yaw=0;F.pitch=-.04;F.ta
 export function leave(){F.on=false;$('fp').hidden=true;$('board').hidden=false;sizeBoard();panel()}
 export function newRep(){F.hold=0;F.stages=[];F.wait=1;F.blink=9;F.toast='';scene.yaws=[];$('rep').hidden=true;if(F.seat==null&&saved.pull)return startPull();stage(F.tpl,null);F.mode='ready';hud()}
 /* the other team pulls to you. What comes after the catch is already worked out, so nothing has to wait once you have the disc. */
-function startPull(){const p=pull(F.tpl,1+(Math.random()*1e9|0));stage(p.play,p.init);F.pull=p;F.mode='pull';F.toast='Here comes the pull.';hud()}
-function pullStep(dt){const p=F.pull,was=F.t;F.t+=dt;if(was<p.disc.t0&&F.t>=p.disc.t0)snd('throw');if(F.t<p.t)return;F.pull=null;F.t=0;F.mode='live';F.toast='';snd('catch');hud()}
+function startPull(){const p=pull(F.tpl,1+(Math.random()*1e9|0));stage(p.play,p.init);F.play={...p.play,o:p.play.o.map(q=>isThrower(q)?{...q,x:p.line[0],y:p.line[1]}:q)};F.pull=p;F.mode='pull';F.toast='Here comes the pull.';hud()}
+function pullStep(dt){const p=F.pull,was=F.t;F.t+=dt;if(was<p.disc.t0&&F.t>=p.disc.t0)snd('throw');if(was<p.step-.4&&F.t>=p.step-.4)F.blink=0;if(was<p.step&&F.t>=p.step)F.play=p.play;if(F.t<p.t)return;F.pull=null;F.t=0;F.mode='live';F.toast='';snd('catch');hud()}
 function stage(play,init){F.hold=0;F.party=F.pull=null;const seed=F.seat!=null?B.seed:1+(Math.random()*1e9|0);F.play=play;F.init=init;F.seed=seed;F.sc=scout(play,seed,init);F.run=null;F.t=0;F.paused=false;F.slow=1;F.panelAt=null;F.verdict=null;F.dumpLook=false;
   F.mk=[];F.mp=[0,0,1.1];F.pivAt=[];F.want=0;F.piv=0;F.yaw=0;if(F.head&&!F.stages.length)F.base=F.head.slice();forgetLook();F.stages.push({play,init,seed,sc:F.sc,run:null,mk:F.mk});F.si=F.stages.length-1;lastCount=0}
 /* look back at any throw of the possession */

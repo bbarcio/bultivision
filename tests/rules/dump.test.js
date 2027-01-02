@@ -1,6 +1,6 @@
 /* Look at your dump and they cut to open space. */
 const test=require('node:test'),assert=require('node:assert'),E=require('./load-engine')(),{PRESETS,Rep,FIELD,TUNE}=E;
-const DUMPS=PRESETS.flatMap(P=>P.o.map((q,i)=>[P,i]).filter(([P,i])=>P.o[i].role==='D')),same=(a,b)=>a.length===b.length&&a.every((v,k)=>v===b[k]);
+const DUMPS=PRESETS.filter(P=>!P.hex).flatMap(P=>P.o.map((q,i)=>[P,i]).filter(([P,i])=>P.o[i].role==='D')),same=(a,b)=>a.length===b.length&&a.every((v,k)=>v===b[k]);
 test('a look sends the dump to space level with you or behind, and it usually gets them open',()=>{let n=0,open=0;
   for(const[P,i]of DUMPS)for(const seed of[13,26,39,52])for(const t of[1,3]){const s=E.scout(P,seed),T=P.o.find(q=>q.role==='T'),at=Math.round(t*60);assert.ok(E.look(s,i,at));
     const a=s.snaps.find(w=>w.i>at).o[i];assert.equal(a.st,'go');assert.ok(a.gy<T.y+3&&a.gx>1&&a.gx<FIELD.w-1,`to ${a.gx}, ${a.gy}`);

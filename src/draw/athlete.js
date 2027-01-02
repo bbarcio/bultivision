@@ -191,7 +191,7 @@ export const REACHED = 1.14; // from the hips to a disc held at full stretch (m)
    from = where their flat shapes start in scene.Q, grab = height of the disc being caught: the hands go to it. Gives back where the disc ends up. */
 export function dive(id, x, z, p, g, from, grab, tall) {
   const a = scene.yaws[id], f = [Math.sin(a), -Math.cos(a)], A = 1.5 * p * p * (3 - 2 * p), c = Math.cos(A), s = Math.sin(A), H = .95 * tall, R = REACHED * tall, fw = .12 * tall;
-  const Y = ((grab ? H + (clamp(grab + fw - R * Math.cos(1.5), .3, 1.35) - H) * p : H) + .12 * Math.sin(Math.PI * p)) * (1 - g) + .2 * g, back = (grab ? 0 : -.4 * p) + .5 * g;
+  const Y = ((grab ? H + (clamp(grab + fw - R * Math.cos(1.5), .3, 1.6) - H) * p : H) + .12 * Math.sin(Math.PI * p)) * (1 - g) + .2 * g, back = (grab ? 0 : -.4 * p) + .5 * g;
   const turn = (m, i, point) => {
     const X = m[i] - (point ? x : 0), U = m[i + 1] - (point ? H : 0), Z = m[i + 2] - (point ? z : 0), F_ = X * f[0] + Z * f[1], n = F_ * c + U * s - F_ + (point ? back : 0);
     m[i] += n * f[0]; m[i + 2] += n * f[1]; m[i + 1] = U * c - F_ * s + (point ? Y : 0)};

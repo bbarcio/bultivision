@@ -7,8 +7,8 @@
    5. There's space in your area, nearer to you than to any teammate, that you'd reach before your defender: cut to it. Only the best one or two go at a time.
       Whoever's area you end up in swaps with you.
    6. Otherwise hold the shape, so the others have room. */
-import {room} from './dump.js';
 import {clamp, hyp} from './math.js';
+import {bestSpace, busy, cut, ringOf, room} from './offense.js';
 import {FIELD, TUNE} from './settings.js';
 
 /* Which way the shape would like to face from there, in degrees right of upfield: in from the sideline, turning upfield as the disc nears the middle. */
@@ -26,16 +26,10 @@ export function nearestSpots(players,spots){let best=1e9,pick=null;const cost=(p
 
 /* the middle of the shape: the spot closest to all the others */
 export const middleOf=(spots,T)=>{const far=s=>[...spots,[T.x,T.y]].reduce((t,p)=>t+hyp(p[0]-s[0],p[1]-s[1]),0);return spots.reduce((a,b)=>far(b)<far(a)?b:a)};
-const busy=q=>q.st==='fake'||q.st==='go';
-/* the best place near this player to get open, and how good it is. keep = how much it matters that it's near a spot in the shape */
-function hexSpace(rep,i,keep=0,anywhere=false){const q=rep.o[i],T=rep.o[rep.T],going=rep.o.filter((p,j)=>j!==i&&busy(p));let best=null;
-  for(let a=0;a<12;a++)for(const r of[5,8,11]){const x=q.x+Math.sin(a*Math.PI/6)*r,y=q.y+Math.cos(a*Math.PI/6)*r,d=hyp(x-T.x,y-T.y);
-    if(x<2||x>FIELD.w-2||y<2||y>FIELD.len-3||d<5||d>28||going.some(p=>hyp(p.gx-x,p.gy-y)<TUNE.space)||!anywhere&&rep.o.some((p,j)=>j!==i&&j!==rep.T&&!busy(p)&&hyp(p.x-x,p.y-y)<r))continue; // only space that's nearer to them than to any teammate: that's their area
-    const score=room(rep,i,x,y)-keep*Math.min(...rep.spots.map(s=>hyp(s[0]-x,s[1]-y)))-Math.abs(d-10)*.15+(y-T.y)*.05;if(!best||score>best.score)best={x,y,score}}
-  return best}
-/* send a player somewhere, maybe with a hard step the other way first */
-export function cut(rep,i,to,fake){const q=rep.o[i],dx=to.x-q.x,dy=to.y-q.y,l=hyp(dx,dy)||1;
-  Object.assign(q,{st:fake?'fake':'go',t0:rep.t,gx:to.x,gy:to.y,jx:-dx/l,jy:-dy/l,hasFake:fake,ext:-1,fx:null,alt:false,sx:q.x,sy:q.y,went:rep.t});rep.say(fake?'fake':'break',i);return true}
+/* the best place near this player to get open. keep = how much it matters that it's near a spot in the shape. anywhere = even in a teammate's area */
+function hexSpace(rep,i,keep=0,anywhere=false){const q=rep.o[i],T=rep.o[rep.T],free=rep.o.filter((p,j)=>j!==i&&j!==rep.T&&!busy(p));
+  return bestSpace(rep,i,ringOf(q,12,TUNE.hexCut),{plus:(x,y)=>{const d=hyp(x-T.x,y-T.y),run=hyp(x-q.x,y-q.y);if(d>28||!anywhere&&free.some(p=>hyp(p.x-x,p.y-y)<run))return null; // only space that's nearer to them than to any teammate: that's their area
+    return-keep*Math.min(...rep.spots.map(s=>hyp(s[0]-x,s[1]-y)))-Math.abs(d-10)*.15}})}
 const tight=(rep,i)=>hyp(rep.d[i].x-rep.o[i].x,rep.d[i].y-rep.o[i].y)<2.6;
 /* is someone holding the middle, or cutting to it? */
 const filling=(rep,q)=>busy(q)&&hyp(q.gx-rep.hat[0],q.gy-rep.hat[1])<4;
@@ -47,7 +41,8 @@ function fillMiddle(rep){if(rep.o.some((q,i)=>i!==rep.T&&(filling(rep,q)||holdin
 export function hexMoves(rep){if(rep.disc||rep.t<.1)return;const give=rep.play.give;
   if(give!=null&&!rep.gave){rep.gave=true;const to=give!==rep.T&&hexSpace(rep,give,.4);if(to){cut(rep,give,to,false);hexRefill(rep)}}
   fillMiddle(rep);
-  if(rep.t<(rep.beat??.3)||rep.o.filter(busy).length>=TUNE.hexCuts)return;rep.beat=rep.t+TUNE.hexBeat;
+  const home=rep.o.filter((q,i)=>i!==rep.T&&!busy(q)&&hyp(q.x-q.hx,q.y-q.hy)<3).length;
+  if(rep.t<(rep.beat??.3)||home<TUNE.hexWhole||rep.o.filter(busy).length>=TUNE.hexCuts)return;rep.beat=rep.t+TUNE.hexBeat;
   let who=-1,to=null;rep.o.forEach((q,i)=>{if(i===rep.T||q.st!=='hold'||hyp(q.x-q.hx,q.y-q.hy)>3)return;const s=hexSpace(rep,i);if(!s)return;if(q.went!=null&&rep.t-q.went<4)s.score-=4;if(!to||s.score>to.score){to=s;who=i}}); // whoever went lately lets someone else go
   if(to){cut(rep,who,to,tight(rep,who));hexRefill(rep)}}
 /* the thrower looked at them */

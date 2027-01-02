@@ -1,5 +1,6 @@
 /* One rep: seven on seven, second by second. It depends only on the play, the seed, who you looked at and the throw, so the board,
    the first-person view, replays and the "who was open" check all agree. Nothing in rules/ touches the screen, sound or headset. */
+import {around, keepApart, makeRoom} from './bodies.js';
 import {moveOn} from './carry-on.js';
 import {bendTo} from './curve.js';
 import {lookAt} from './dump.js';
@@ -7,10 +8,12 @@ import {ultraStar} from './flight.js';
 import {hexLook, hexMoves, hexRefill, middleOf} from './hex.js';
 import {clamp, hyp, rng} from './math.js';
 import {footwork, move} from './movement.js';
+import {busy, runOn} from './offense.js';
 import {athlete, numbers} from './players.js';
 import {pairMoves, pairsIn} from './pairs.js';
 import {fooled, pumpFake} from './pump.js';
 import {FIELD, TUNE} from './settings.js';
+import {rotateStack} from './stack.js';
 
 export const openSide=p=>p.force==='flick'?1:p.force==='backhand'?-1:0; // which side the defense leaves open: 1 right, -1 left, 0 neither (straight up)
 /* the marker's shape for hands held at a given height, in metres: how far he crouches, his shoulders, and his hands (height, distance out to each side).
@@ -31,6 +34,7 @@ export class Rep{
       const s=q.def||play.stance, st=s==='mixed'?(r()<(this.open?.5:.85)?'under':'deep'):s; // straight up: the marker guards the deep throw, so they mostly play under
       const D={who:athlete(numbers(play,i,true)),x:q.x,y:q.y,vx:0,vy:0,st,react:Math.round(play.react/1000*(.85+r()*.35)/TUNE.dt),cush:play.cushion*(.8+r()*.45),sway:r()*6.3};
       const g=this.guard(i,D,q.x,q.y,0,0);D.x=g[0];D.y=g[1];D.hips=Math.atan2(q.x-D.x,q.y-D.y);D.run=false;return D});
+    if(!init)makeRoom(this);
     /* carrying on after a catch: everyone starts where they are, at the speed they had */
     if(init){init.o.forEach((q,i)=>Object.assign(this.o[i],i===this.T?{vx:0,vy:0}:q));init.d.forEach((q,i)=>Object.assign(this.d[i],q))}
     this.stall0=null;this.count=0;this.record();
@@ -62,7 +66,7 @@ export class Rep{
     q.gx=to[0];q.gy=to[1];q.hasFake=!!fake;if(fake){const a=fake[0]-q.x,b=fake[1]-q.y,l=hyp(a,b)||1;q.jx=a/l;q.jy=b/l}
   }
   offense(){
-    const T=this.o[this.T],busy=q=>q.st==='fake'||q.st==='go';
+    const T=this.o[this.T];
     if(this.play.hex)hexMoves(this);else if(this.pairs.length)pairMoves(this);
     const wait=[];
     this.o.forEach((q,i)=>{if(this.disc||q.st!=='hold'||q.done||i===this.T)return;if(this.ready(this.play.o[i].cut)){if(q.want<0)q.want=this.t;wait.push(i)}});
@@ -75,14 +79,14 @@ export class Rep{
       if(i===this.T){if(this.disc&&this.t-this.disc.t0>TUNE.followThrough)this.run(q,q.hx,q.hy,TUNE.top,true);else q.vx=q.vy=0;return} // once it's away, the thrower goes too
       if(this.disc&&this.disc.to===i){const D=this.disc; // running with the disc: stay in stride. Coming at it: attack it early.
         const away=q.vx*(D.ex-D.sx)+q.vy*(D.ey-D.sy)>2.5*D.len&&hyp(D.ex-q.x,D.ey-q.y)>1.2&&this.inTime(q,[D.ex,D.ey],TUNE.reachO,D.t0+D.T-this.t);
-        const p=away?[D.ex,D.ey]:this.meet(q,TUNE.reachO)||[D.ex,D.ey];move(q,p[0],p[1],TUNE.top,true);return}
+        const p=away?[D.ex,D.ey]:this.meet(q,TUNE.reachO)||[D.ex,D.ey];move(q,...around(this,q,p[0],p[1]),TUNE.top,true);return}
       if(q.st==='fake'){if(q.fx===null){q.fx=q.x;q.fy=q.y}this.run(q,q.fx+q.jx*3,q.fy+q.jy*3,TUNE.top);if((q.x-q.fx)*q.jx+(q.y-q.fy)*q.jy>TUNE.jab*.6||this.t-q.t0>TUNE.fakeMax){q.st='go';q.sx=q.x;q.sy=q.y;this.say('break',i)}}
       else if(q.st==='go'){
         if(q.sx===undefined||q.ext===undefined){q.sx=q.x;q.sy=q.y}
         const to=bendTo(this,q),d=hyp(to[0]-q.x,to[1]-q.y);
         if(q.ext<0||q.ext===undefined){this.run(q,to[0],to[1],TUNE.top);if(d<1){q.ext=this.t;const s=hyp(q.vx,q.vy)||1;q.ex=q.vx/s;q.ey=q.vy/s}}
         else{this.run(q,q.x+q.ex*5,q.y+q.ey*5,TUNE.top);
-          if(this.t-q.ext>TUNE.carryOn||q.x<1.5||q.x>FIELD.w-1.5){q.st='clear';q.t0=this.t;q.done=true;this.say('clear',i);this.rotate(i)}}}
+          if(this.t-q.ext>runOn(this,q)||q.x<1.5||q.x>FIELD.w-1.5){q.st='clear';q.t0=this.t;q.done=true;this.say('clear',i);this.rotate(i)}}}
       else if(q.st==='clear'){this.run(q,q.hx,q.hy,TUNE.top*.85,true);if(hyp(q.x-q.hx,q.y-q.hy)<.6)q.st='hold'}
       else this.run(q,q.hx,q.hy,(this.play.hex||this.disc)&&hyp(q.x-q.hx,q.y-q.hy)>2?TUNE.top:TUNE.jog,true); // with the disc in the air, and always in hex, getting into shape is urgent
     });
@@ -91,23 +95,21 @@ export class Rep{
       const dx=q.x-p.x,dy=q.y-p.y,d=hyp(dx,dy);if(d<1.3&&d>.001){const k=(1.3-d)*.06/d;p.x-=dx*k;p.y-=dy*k;q.x+=dx*k;q.y+=dy*k}}
     if(!this.disc)for(const q of this.o){if(q===T)continue;const dx=q.x-T.x,dy=q.y-T.y,d=hyp(dx,dy),h=q.role==='D'?TUNE.dumpHalo:TUNE.halo;if(d<h&&d>.01){const k=Math.min(h-d,.15);q.x+=dx/d*k;q.y+=dy/d*k}}
   }
-  run(q,x,y,s,stop){move(q,clamp(x,1,FIELD.w-1),clamp(y,1,FIELD.len-1),s,stop)}
-  /* back cutter clears to the middle of the back group; front two swap */
-  rotate(i){if(this.disc)return;if(this.play.hex)return hexRefill(this);const s=this.slots,k=s.indexOf(i);if(k<0||s.length<4)return;
-    if(k>=2){s.splice(k,1);s.splice(2,0,i)}else{const j=1-k;[s[k],s[j]]=[s[j],s[k]]}
-    s.forEach((j,m)=>{this.o[j].hx=this.slotPos[m][0];this.o[j].hy=this.slotPos[m][1]})}
+  run(q,x,y,s,stop){move(q,...around(this,q,clamp(x,1,FIELD.w-1),clamp(y,1,FIELD.len-1)),s,stop)}
+  /* back to the formation after a cut */
+  rotate(i){if(this.disc)return;if(this.play.hex)hexRefill(this);else rotateStack(this,i)}
   defense(){
     const N=this.o.length;
     this.d.forEach((D,i)=>{
       if(this.disc&&i!==this.T&&this.t-this.disc.t0>TUNE.discReact){
-        const p=this.meet(D,TUNE.reachD)||(this.disc.to===i&&[this.disc.ex,this.disc.ey]);if(p){footwork(D,p,{x:this.disc.x,y:this.disc.y,vx:0,vy:0});return}}
+        const p=this.meet(D,TUNE.reachD)||(this.disc.to===i&&[this.disc.ex,this.disc.ey]);if(p){footwork(D,around(this,D,p[0],p[1]),{x:this.disc.x,y:this.disc.y,vx:0,vy:0});return}}
       /* they see the cutter a beat late and assume he keeps going: that is the bite */
       const ago=Math.min(D.react,this.frames.length-1),f=this.frames[this.frames.length-1-ago],lag=ago*TUNE.dt,k=i*4;
       let vx=f[k+2],vy=f[k+3];const v=hyp(vx,vy);
       if(v>TUNE.commit&&!D.sold)D.sold={t:this.t,x:vx/v,y:vy/v};else if(v<TUNE.commit*.5&&D.sold&&this.t-D.sold.t>TUNE.bite)D.sold=null; // a hard move sells him, until the cutter settles
       if(i!==this.T&&D.sold&&this.t-D.sold.t<TUNE.bite){const s=Math.max(v,TUNE.jog);vx=D.sold.x*s;vy=D.sold.y*s}
       const g=fooled(this,D)||this.guard(i,D,f[k]+vx*(lag+.08),f[k+1]+vy*(lag+.08),vx,vy);
-      if(i===this.T)move(D,g[0],g[1],TUNE.top,true);else footwork(D,g,{x:f[k],y:f[k+1],vx,vy})});
+      const to=around(this,D,g[0],g[1]);if(i===this.T)move(D,to[0],to[1],TUNE.top,true);else footwork(D,to,{x:f[k],y:f[k+1],vx,vy})});
   }
   /* ---- the disc ---- */
   path(u){const D=this.disc;if(D.pts){const f=clamp(u*D.T/TUNE.dt,0,D.pts.length-1.001),i=f|0,a=D.pts[i],b=D.pts[i+1],m=f-i,y=a[0]+(b[0]-a[0])*m,x=a[1]+(b[1]-a[1])*m;return[D.sx+D.ux*y+D.uy*x,D.sy+D.uy*y-D.ux*x,a[2]+(b[2]-a[2])*m]}
@@ -157,7 +159,7 @@ export class Rep{
     if(this.result)return false;
     this.t+=TUNE.dt;this.i++;
     for(const l of this.looks)if(l.at===this.i)l.went=l.pump!=null?pumpFake(this,l.i,l.pump):(this.play.hex?hexLook:lookAt)(this,l.i);
-    this.offense();this.defense();
+    this.offense();this.defense();keepApart(this);
     if(this.stall0===null){const M=this.d[this.T],T=this.o[this.T];if(hyp(M.x-T.x,M.y-T.y)<3.3)this.stall0=this.t} // the count starts once the marker is within ten feet
     if(this.stall0!==null)this.count=this.t-this.stall0;
     const D=this.disc;

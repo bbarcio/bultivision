@@ -1,22 +1,18 @@
 /* Diamond cuts: two cutters share half the field. One comes under while the other goes deep, each to wherever there's room in their whole half, not up and down a lane.
    When the one who came under turns to go back, the other comes into the space they left, and so on. Then they rest while the other pair works. */
-import {room} from './dump.js';
-import {cut} from './hex.js';
 import {hyp} from './math.js';
+import {bestSpace, busy, cut} from './offense.js';
 import {FIELD, TUNE} from './settings.js';
 
 /* this player's partner, if they've both got each other */
 export const mateOf=(play,q)=>q.cut?.pair?play.o.find(p=>p.n===q.cut.pair&&p.cut?.pair===q.n):undefined;
 /* who works with whom: [[a, b], ...] */
 export const pairsIn=play=>play.o.flatMap((q,i)=>{const j=play.o.indexOf(mateOf(play,q));return j>i?[[i,j]]:[]});
-const busy=q=>q.st==='go'||q.st==='fake';
 /* the best place in their half, under or deep */
-function space(rep,i,mate,deep){const T=rep.o[rep.T],q=rep.o[i],mid=FIELD.w/2,left=rep.o[i].hx+rep.o[mate].hx<FIELD.w,end=FIELD.len-4,going=rep.o.filter((p,j)=>j!==i&&busy(p));let best=null;
+function space(rep,i,mate,deep){const T=rep.o[rep.T],q=rep.o[i],mid=FIELD.w/2,left=q.hx+rep.o[mate].hx<FIELD.w,end=FIELD.len-4,spots=[];
   const near=deep?Math.min(T.y+20,end-8):T.y+3,far=deep?Math.min(T.y+38,end):Math.min(T.y+13,end);
-  for(let x=left?2.5:mid+.5;x<=(left?mid-.5:FIELD.w-2.5);x+=2.8)for(let y=near;y<=far+.01;y+=Math.max(1,(far-near)/3)){const run=hyp(x-q.x,y-q.y);
-    if(run<5||hyp(x-T.x,y-T.y)<6||going.some(p=>hyp(p.gx-x,p.gy-y)<TUNE.space))continue;
-    const score=room(rep,i,x,y);if(!best||score>best.score)best={x,y,score}}
-  return best}
+  for(let x=left?2.5:mid+.5;x<=(left?mid-.5:FIELD.w-2.5);x+=2.8)for(let y=near;y<=far+.01;y+=Math.max(1,(far-near)/3))spots.push([x,y]);
+  return bestSpace(rep,i,spots,{deep,plus:(x,y)=>hyp(x-q.x,y-q.y)<5?null:0})}
 /* one under, one deep */
 function go(rep,[a,b],under,leg){const L=rep.o[a],deep=under===a?b:a,to=space(rep,under,deep,false);if(!to)return false;
   const D=rep.d[under],q=rep.o[under];cut(rep,under,to,leg===1&&hyp(D.x-q.x,D.y-q.y)<2.6);const long=space(rep,deep,under,true);if(long)cut(rep,deep,long,false);L.leg=leg;L.under=under;return true}

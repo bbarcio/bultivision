@@ -16,7 +16,7 @@ const HAZE='vec3 haze(vec3 c,float d){return mix(c,vec3(.70,.80,.84),clamp((d-25
 export function initGL(){
   const solid=prog(`layout(location=0)in vec3 p;layout(location=1)in vec3 n;layout(location=2)in vec4 a;layout(location=3)in vec4 b;layout(location=4)in vec4 c;layout(location=5)in vec4 d;layout(location=6)in vec4 k;
    uniform mat4 vp;out vec3 vn;out vec4 vc;out float vd;void main(){vec4 w=a*p.x+b*p.y+c*p.z+d;gl_Position=vp*vec4(w.xyz,1.);vn=a.xyz*n.x/dot(a.xyz,a.xyz)+b.xyz*n.y/dot(b.xyz,b.xyz)+c.xyz*n.z/dot(c.xyz,c.xyz);vc=k;vd=gl_Position.w;}`,
-   HAZE+`in vec3 vn;in vec4 vc;in float vd;out vec4 o;void main(){vec3 n=normalize(vn);float l=max(dot(n,normalize(vec3(.5,.8,.35))),0.);vec3 c=vc.rgb*(mix(vec3(.30,.36,.30),vec3(.52,.58,.66),n.y*.5+.5)+vec3(.78,.72,.58)*l);o=vec4(haze(c,vd),1.);}`);
+   HAZE+`in vec3 vn;in vec4 vc;in float vd;out vec4 o;void main(){vec3 n=normalize(vn);float s=dot(n,normalize(vec3(.5,.8,.35))),l=max(s,0.);vec3 c=vc.rgb*(mix(vec3(.30,.36,.30),vec3(.52,.58,.66),n.y*.5+.5)+vec3(.78,.72,.58)*l+(vc.a<.5?vec3(.66,.55,.62)*max(-s,0.):vec3(0.)));o=vec4(haze(c,vd),1.);}`);
   const ground=prog(`layout(location=0)in vec2 p;uniform mat4 vp;uniform vec2 off;out vec2 f;out float vd;void main(){vec3 w=vec3(p.x,0.,p.y);f=vec2(w.x/.9144+off.x,-w.z/.9144+off.y);gl_Position=vp*vec4(w,1.);vd=gl_Position.w;}`,
    HAZE+`in vec2 f;in float vd;out vec4 o;float ln(float a,float w){float e=fwidth(a)*.8+.001;return 1.-smoothstep(w-e*.5,w+e,abs(a));}
    float hash(vec2 q){return fract(sin(dot(q,vec2(12.9,78.2)))*43758.5);}

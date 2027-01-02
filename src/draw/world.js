@@ -60,12 +60,12 @@ function partyScene(dt) {
     person(i, x, z, -Math.sin(a) * v, Math.cos(a) * v, c, OFF, F.play.o[i].n, {dt: F.paused ? 0 : dt, t: p.t, tall: tallOf(body.tall), hop, reach: arrived ? [x + w, 4, z] : null})});
 }
 
-/* Someone laying out: who (cutters first, then defenders), p = 0 to 1 how far tipped over, g = 0 to 1 how far down on the grass, catches = it's for the catch. */
+/* Someone laying out: who (cutters first, then defenders), p = 0 to 1 how far tipped over, g = 0 to 1 how far down on the grass, reaches = their hands get to the disc, holds = and they keep it. */
 function diveNow(now, dt) {
   const lay = F.run && F.run.lay; if (!lay) return null;
   lay.g = F.t >= F.run.hit - 1e-6 ? Math.min(1, lay.g + dt / .25) : 0;
-  const p = clamp((F.t - lay.t) / .4, 0, 1), R = F.run.result;
-  return {who: lay.j, p, g: lay.g, catches: p && R.kind === 'catch' && lay.j === R.i};
+  const p = clamp((F.t - lay.t) / .4, 0, 1), R = F.run.result, caught = R.kind === 'catch' && lay.j === R.i, blocked = R.kind === 'dblock' && lay.j === now.N + R.i;
+  return {who: lay.j, p, g: lay.g, reaches: p && (caught || blocked), holds: caught || blocked && R.pick};
 }
 /* Whoever gets to the disc puts their hands on it: who, and how the catch is going (see person). */
 function grabNow({dive, last, since, at, K, N, T}, dt) {
@@ -110,14 +110,14 @@ function drawPlayer(j, now, {id, x, z, vx, vz, look, kit, n}, o) {
   person(id, x, z, vx, vz, look, kit, n, o);
 }
 function drawDiver(j, now, {id, x, z, vx, vz, look, kit, n}, o) {
-  const {last, K, T} = now, {p, g, catches} = now.dive, spot = k => [(last[k] - T.x) * YD, -(last[k + 1] - T.y) * YD], E = spot(j * 4), D = spot(K);
+  const {last, K, T} = now, {p, g, reaches, holds} = now.dive, spot = k => [(last[k] - T.x) * YD, -(last[k + 1] - T.y) * YD], E = spot(j * 4), D = spot(K);
   let way = [D[0] - E[0], D[1] - E[1]], l = hyp(...way);
-  if (catches && hyp(last[j * 4 + 2], last[j * 4 + 3]) > 2) { way = [last[j * 4 + 2], -last[j * 4 + 3]]; l = hyp(...way) } // dive the way they're running
+  if (reaches && hyp(last[j * 4 + 2], last[j * 4 + 3]) > 2) { way = [last[j * 4 + 2], -last[j * 4 + 3]]; l = hyp(...way) } // dive the way they're running
   if (l > .05) { const a = Math.atan2(way[0], -way[1]), turn = angle(a, scene.yaws[id] ?? a); scene.yaws[id] = a - turn * (1 - p); look = [x + way[0] * 50, z + way[1] * 50]; way = way.map(v => v / l) } else way = [0, -1];
-  if (catches) { const m = smooth(p); x += (D[0] - way[0] * REACHED * o.tall - E[0]) * m; z += (D[1] - way[1] * REACHED * o.tall - E[1]) * m }
+  if (reaches) { const m = smooth(p); x += (D[0] - way[0] * REACHED * o.tall - E[0]) * m; z += (D[1] - way[1] * REACHED * o.tall - E[1]) * m }
   const from = scene.Q.length; person(id, x, z, vx, vz, look, kit, n, {...o, dive: p});
-  const hands = dive(id, x, z, p, g, from, catches && last[K + 2] * YD, o.tall);
-  if (catches && F.t >= F.run.hit - 1e-6) now.held = hands;
+  const hands = dive(id, x, z, p, g, from, reaches && last[K + 2] * YD, o.tall);
+  if (holds && F.t >= F.run.hit - 1e-6) now.held = hands;
 }
 
 /* a number over each teammate, the same size to your eye at any distance, blue while open */
@@ -141,7 +141,7 @@ function drawDisc(now) {
   if (!held && !(grab && !grab.off)) disc[1] = Math.max(disc[1], discFloor(y));
   const c = Math.abs(y[0]) < .8 ? [1, 0, 0] : [0, 0, 1], k = c[0] * y[0] + c[2] * y[2], x = c.map((v, i) => v - k * y[i]), l = hyp(...x);
   F.lie = [disc[1], ...y];
-  discAt(x.map(v => v / l), y, cross(x, y).map(v => v / l), disc, F.pull ? clamp(hyp(disc[0], disc[2]) / 11, 1.2, 5) : 1.2); // a pull is drawn bigger while it's far away, so you can follow it
+  discAt(x.map(v => v / l), y, cross(x, y).map(v => v / l), disc, F.pull ? 1 : 1.2); // other throws are drawn a little big, so they're easier to see
   flatDisc(disc[0], disc[2], .22, [.03, .08, .04, .4], 1, .014);
 }
 /* the last bit of the pull: it goes to where your hand is */
