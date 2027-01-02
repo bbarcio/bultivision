@@ -22,5 +22,7 @@ const newPairs=p=>{if(p.id!=='ho')return;const now=PRESETS.find(q=>q.id==='ho'),
 try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&Array.isArray(s.lib)){const l=s.lib.map(validPlay).filter(Boolean);if(l.length){saved.lib=l;saved.cur=clamp(s.cur|0,0,l.length-1)}}PRESETS.forEach((p,k)=>{if(saved.lib.some(q=>q.id===p.id))return;const at=Math.min(k,saved.lib.length);saved.lib.splice(at,0,copyOf(p));if(saved.cur>=at&&saved.lib.length>1)saved.cur++}); // a built-in play that's new since you last played
   saved.lib.forEach(newDump);if(!(s?.v>=2))saved.lib.forEach(newPairs);if(s&&s.after==='one')saved.after='one';if(s&&s.layouts===false)saved.layouts=false;if(s&&s.pull===true)saved.pull=true}catch{}
 export const P=()=>saved.lib[saved.cur], thr=()=>P().o.find(q=>q.role==='T');
+/* switch to another play. The built-in offenses keep the force you had; your own plays keep their own */
+export function showPlay(i){const was=P().force;saved.cur=i;if(PRESETS.some(p=>p.id===P().id))P().force=was}
 export const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({v:2,lib:saved.lib,cur:saved.cur,after:saved.after,layouts:saved.layouts,pull:saved.pull}))}catch{}};
 export const keep=()=>{saved.undo.push(JSON.stringify([saved.cur,P()]));if(saved.undo.length>60)saved.undo.shift()};

@@ -5,7 +5,7 @@ import {newRep, pauseF, replay, review} from '../game/game.js';
 import {pracButton, practice} from '../game/practice.js';
 import {showReport} from '../game/report.js';
 import {F} from '../game/state.js';
-import {P, copyOf, save, saved} from '../library.js';
+import {P, copyOf, save, saved, showPlay} from '../library.js';
 import {pointAt} from './panel.js';
 import {grips, isDown} from './throwing.js';
 
@@ -23,7 +23,7 @@ const MENU_JOBS = {
     const choice = F.panelAt && pointAt(hand)?.id; if (!choice) return true;
     if (choice === 'practice') { practice(); return true }
     if (choice === 'pull') { saved.pull = !saved.pull; save(); app.panelDirty = true; return true }
-    const offense = saved.lib.findIndex(p => p.id === choice); if (offense >= 0) { saved.cur = offense; save(); usePlay(); newRep(); app.panelDirty = true; return true }
+    const offense = saved.lib.findIndex(p => p.id === choice); if (offense >= 0) { showPlay(offense); save(); usePlay(); newRep(); app.panelDirty = true; return true }
     if (choice !== 'game') { P().force = choice; save(); usePlay(); app.panelDirty = true; return true }
     F.intro = false; newRep()},
   grip(hand) { if (hand.id === 'left') { saved.layouts = !saved.layouts; save() } },
@@ -36,7 +36,7 @@ const GAME_JOBS = {
   x() { F.mode === 'report' ? replay() : pauseF() },
   y() { if (F.mode === 'replay') { F.mode = 'report'; F.paused = false; F.t = (F.run || F.sc.rep).t; F.panelAt = null; showReport(); return true } F.intro = true; usePlay() },
   left() { if (F.mode === 'report') review(F.si - 1) }, right() { if (F.mode === 'report') review(F.si + 1) }};
-function changePlay(by) { const n = saved.lib.length; saved.cur = (saved.cur + by + n) % n; save(); usePlay() }
+function changePlay(by) { const n = saved.lib.length; showPlay((saved.cur + by + n) % n); save(); usePlay() }
 
 export function press(button, hand) {
   if (F.prac) return pracButton(button, hand);

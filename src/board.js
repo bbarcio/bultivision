@@ -1,6 +1,6 @@
 /* The play board: drawing it, dragging players, and the side panel. */
 import {enter} from './game/game.js';
-import {P, copyOf, keep, save, saved, thr, validPlay} from './library.js';
+import {P, copyOf, keep, save, saved, showPlay, thr, validPlay} from './library.js';
 import {$} from './page.js';
 import {PRESETS} from './plays.js';
 import {clamp, hyp} from './rules/math.js';
@@ -118,7 +118,7 @@ $('sel').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
 for(const k of['force','stance','react'])$(k).onclick=e=>{const v=e.target.dataset.v;if(!v)return;keep();P()[k]=k==='react'?+v:v;changed()};
 $('after').onclick=e=>{if(e.target.dataset.v){saved.after=e.target.dataset.v;save();panel()}};
 $('pull').onclick=e=>{if(e.target.dataset.v){saved.pull=e.target.dataset.v==='on';save();panel()}};
-$('which').onchange=e=>{saved.cur=+e.target.value;B.sel=0;frameY();changed()};
+$('which').onchange=e=>{showPlay(+e.target.value);B.sel=0;frameY();changed()};
 $('undo').onclick=()=>{const u=saved.undo.pop();if(!u)return;const[i,p]=JSON.parse(u);if(i<saved.lib.length&&saved.lib[i].id===p.id){saved.lib[i]=p;saved.cur=i;frameY()}changed()};
 $('mirror').onclick=()=>{keep();const m=v=>40-v;P().o.forEach(q=>{q.x=m(q.x);if(q.cut)for(const k of['to','fake','alt'])if(q.cut[k])q.cut[k][0]=m(q.cut[k][0])});P().force={flick:'backhand',backhand:'flick'}[P().force]||P().force;changed()};
 $('look').onclick=()=>{B.seed=1+(Math.random()*1e6|0);changed()};
