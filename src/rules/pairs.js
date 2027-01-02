@@ -24,4 +24,5 @@ export function pairMoves(rep){if(rep.disc||rep.t<.25)return;const working=p=>re
     L.leg=0;L.at=rep.t+TUNE.pairRest;const[a,b]=p.map(i=>rep.o[i]);if(hyp(a.x-a.hx,a.y-a.hy)+hyp(b.x-b.hx,b.y-b.hy)>hyp(a.x-b.hx,a.y-b.hy)+hyp(b.x-a.hx,b.y-a.hy))[a.hx,a.hy,b.hx,b.hy]=[b.hx,b.hy,a.hx,a.hy]; // back to whichever spot is nearer
     for(const q of[a,b])if(busy(q)){q.st='clear';q.t0=rep.t}}
   const on=rep.pairs.filter(working);if(on.length>1||on.some(p=>rep.o[p[0]].leg<2))return; // the other half starts once these two have swapped
-  const free=rep.pairs.filter(p=>!working(p)&&rep.t>=(rep.o[p[0]].at||0)).map(p=>[p,...opening(rep,p)]).sort((a,b)=>b[1]-a[1])[0];if(free)go(rep,free[0],free[2],1)}
+  const home=i=>hyp(rep.o[i].x-rep.o[i].hx,rep.o[i].y-rep.o[i].hy)<3; // back in their places before they start again
+  const free=rep.pairs.filter(p=>!working(p)&&rep.t>=(rep.o[p[0]].at||0)&&(rep.t<2||p.every(home))).map(p=>[p,...opening(rep,p)]).sort((a,b)=>b[1]-a[1])[0];if(free)go(rep,free[0],free[2],1)}

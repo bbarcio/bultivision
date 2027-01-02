@@ -10,8 +10,8 @@ test('nothing before the look changes, and a throw afterward matches what you sa
   for(let k=0;k<100;k++)assert.ok(same(was[k],s.rep.frames[k]),`frame ${k}`);assert.ok(!same(was[160],s.rep.frames[160]));
   const r=E.runThrow(P,7,2.5,{i},undefined,s.looks);for(let k=0;k<150;k++)assert.ok(same(r.frames[k],s.rep.frames[k]),`frame ${k}`);
   const again=new Rep(P,7,undefined,s.looks).finish();assert.ok(same(again.frames.at(-1),s.rep.frames.at(-1)))});
-test('looking at a stack cutter, or at a dump who is already going, does nothing',()=>{const[P,i]=DUMPS[0],s=E.scout(P,7);
-  assert.equal(E.look(s,P.o.findIndex(q=>q.role==='S'),60),false);const before=s.rep;assert.equal(s.rep,before);assert.ok(E.look(s,i,60));const r=s.rep;assert.equal(E.look(s,i,75),false);assert.equal(s.rep,r);assert.equal(s.looks.length,1)});
+test('looking at a cutter farther back in the stack, or at a dump who is already going, does nothing',()=>{const[P,i]=DUMPS[0],s=E.scout(P,7);
+  assert.equal(E.look(s,P.o.findLastIndex(q=>q.role==='S'),60),false);const before=s.rep;assert.equal(s.rep,before);assert.ok(E.look(s,i,60));const r=s.rep;assert.equal(E.look(s,i,75),false);assert.equal(s.rep,r);assert.equal(s.looks.length,1)});
 test('who was open is worked out again after the look, and kept from before it',()=>{const[P,i]=DUMPS[0],s=E.scout(P,7);E.scoutSome(s,1e9);const was=s.open.map(o=>o.slice(0,8));assert.ok(E.look(s,i,100));assert.equal(s.done,false);E.scoutSome(s,1e9);
   s.open.forEach((o,k)=>{assert.deepEqual(o.slice(0,8),was[k]);assert.equal(o.length,s.snaps.length)});assert.ok(s.open[i].some(Boolean))});
 test('they can go again on a second look, once they are back',()=>{const[P,i]=DUMPS[0],s=E.scout(P,7);E.look(s,i,40);let n=0;for(let at=60;at<560;at+=30)if(E.look(s,i,at))n++;assert.ok(n>=1&&n<=4,`${n} more`)});

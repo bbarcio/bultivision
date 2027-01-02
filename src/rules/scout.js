@@ -3,7 +3,7 @@ import {Rep} from './rep.js';
 import {TUNE} from './settings.js';
 
 /* full rep with no throw, plus snapshots to test "what if I threw now?" */
-const SNAP=12; // frames between openness checks (0.2 s)
+export const SNAP=12; // frames between openness checks (0.2 s)
 export function scout(play,seed,init){const r=new Rep(play,seed,init),snaps=[r.clone()];while(r.step())if(r.i%SNAP===0)snaps.push(r.clone());
   return{rep:r,snaps,looks:r.looks,hex:play.hex,open:play.o.map(()=>[]),k:0,done:false}}
 export function scoutSome(s,n){const N=s.open.length;while(n-->0&&!s.done){const a=(s.k/N)|0,i=s.k%N;s.k++;if(a>=s.snaps.length){s.done=true;break}

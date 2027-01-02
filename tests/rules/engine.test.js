@@ -10,3 +10,5 @@ test('numbers stay real and players stay near the field',()=>{for(const P of PRE
 test('with no throw, the stall ends it',()=>{for(const P of PRESETS)assert.equal(play(P,5).result.kind,'stall')});
 test('a flat forehand drifts left and a backhand drifts right',()=>{const r=new Rep(PRESETS[0],1),fl=grip=>r.flight({h:9,el:0,tilt:0,grip,dx:0,dy:1},1.1);
   const mid=f=>f.pts[Math.round(f.pts.length*.5)][1];assert.ok(mid(fl('fore'))<0);assert.ok(mid(fl('back'))>0)});
+test('no setting is named twice: the second one would quietly replace the first',()=>{const fs=require('node:fs'),text=fs.readFileSync(require('node:path').join(__dirname,'../../src/rules/settings.js'),'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm,''),
+  names=[...text.slice(text.indexOf('TUNE'),text.indexOf('FIELD')).matchAll(/(?:^|[,{\s])([a-zA-Z]\w*)\s*:/g)].map(m=>m[1]);assert.ok(names.length>80,`${names.length} names`);assert.deepEqual(names.filter((n,i)=>names.indexOf(n)!==i),[])});

@@ -5,15 +5,16 @@ import {moveOn} from './carry-on.js';
 import {bendTo} from './curve.js';
 import {lookAt} from './dump.js';
 import {ultraStar} from './flight.js';
+import {flowMoves} from './flow.js';
 import {hexLook, hexMoves, hexRefill, middleOf} from './hex.js';
 import {clamp, hyp, rng} from './math.js';
 import {footwork, move} from './movement.js';
-import {busy, runOn} from './offense.js';
+import {busy, giveUp, runOn} from './offense.js';
 import {athlete, numbers} from './players.js';
 import {pairMoves, pairsIn} from './pairs.js';
 import {fooled, pumpFake} from './pump.js';
 import {FIELD, TUNE} from './settings.js';
-import {rotateStack} from './stack.js';
+import {rotateStack, stackMoves} from './stack.js';
 
 export const openSide=p=>p.force==='flick'?1:p.force==='backhand'?-1:0; // which side the defense leaves open: 1 right, -1 left, 0 neither (straight up)
 /* the marker's shape for hands held at a given height, in metres: how far he crouches, his shoulders, and his hands (height, distance out to each side).
@@ -36,7 +37,8 @@ export class Rep{
       const g=this.guard(i,D,q.x,q.y,0,0);D.x=g[0];D.y=g[1];D.hips=Math.atan2(q.x-D.x,q.y-D.y);D.run=false;return D});
     if(!init)makeRoom(this);
     /* carrying on after a catch: everyone starts where they are, at the speed they had */
-    if(init){init.o.forEach((q,i)=>Object.assign(this.o[i],i===this.T?{vx:0,vy:0}:q));init.d.forEach((q,i)=>Object.assign(this.d[i],q))}
+    this.swing=init?.swing||0; // which side to attack right after a swing: 1 right, -1 left, 0 no swing
+    if(init){this.flow='look';init.o.forEach((q,i)=>Object.assign(this.o[i],i===this.T?{vx:0,vy:0}:q));init.d.forEach((q,i)=>Object.assign(this.d[i],q))}
     this.stall0=null;this.count=0;this.record();
   }
   clone(){const c=Object.create(Rep.prototype);Object.assign(c,this);c.o=this.o.map(q=>({...q}));c.d=this.d.map(q=>({...q}));
@@ -67,7 +69,8 @@ export class Rep{
   }
   offense(){
     const T=this.o[this.T];
-    if(this.play.hex)hexMoves(this);else if(this.pairs.length)pairMoves(this);
+    if(this.play.hex)hexMoves(this);else if(this.disc||!flowMoves(this)){if(this.pairs.length)pairMoves(this);else if(this.play.stack)stackMoves(this)}
+    if(!this.disc)giveUp(this);
     const wait=[];
     this.o.forEach((q,i)=>{if(this.disc||q.st!=='hold'||q.done||i===this.T)return;if(this.ready(this.play.o[i].cut)){if(q.want<0)q.want=this.t;wait.push(i)}});
     /* first to the space wins; if two go together, the deeper cutter waits */
@@ -88,7 +91,7 @@ export class Rep{
         else{this.run(q,q.x+q.ex*5,q.y+q.ey*5,TUNE.top);
           if(this.t-q.ext>runOn(this,q)||q.x<1.5||q.x>FIELD.w-1.5){q.st='clear';q.t0=this.t;q.done=true;this.say('clear',i);this.rotate(i)}}}
       else if(q.st==='clear'){this.run(q,q.hx,q.hy,TUNE.top*.85,true);if(hyp(q.x-q.hx,q.y-q.hy)<.6)q.st='hold'}
-      else this.run(q,q.hx,q.hy,(this.play.hex||this.disc)&&hyp(q.x-q.hx,q.y-q.hy)>2?TUNE.top:TUNE.jog,true); // with the disc in the air, and always in hex, getting into shape is urgent
+      else this.run(q,q.hx,q.hy,hyp(q.x-q.hx,q.y-q.hy)>2?TUNE.top:TUNE.jog,true); // getting into shape is urgent: run until they're nearly there
     });
     /* personal space between teammates, and the 3-yard halo */
     const N=this.o.length;for(let a=0;a<N;a++)for(let b=a+1;b<N;b++){const p=this.o[a],q=this.o[b];if(a===this.T||b===this.T)continue;

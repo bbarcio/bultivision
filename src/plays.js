@@ -1,14 +1,15 @@
 /* The built-in plays. */
 const W=(k,v)=>k==='stall'?{k,s:v}:{k,n:v};
 export const PRESETS=[
- {id:'vert',name:'Vertical stack',force:'flick',stance:'mixed',cushion:2.2,react:260,o:[
+ /* no set cuts: the cutters follow the rules in rules/stack.js */
+ {id:'vert',name:'Vertical stack',stack:true,force:'flick',stance:'mixed',cushion:2.2,react:260,o:[
   {n:1,role:'T',x:20,y:40},
-  {n:2,role:'D',x:22,y:35,cut:{fake:[23.2,35],to:[13,35],alt:null,when:W('stall',5)}},
-  {n:3,role:'S',x:20,y:50,cut:{fake:[21.1,50.4],to:[10,48],alt:null,when:W('break',7)}},
-  {n:4,role:'S',x:20,y:53,cut:{fake:null,to:[29,50],alt:[28,72],when:W('clear',5)}},
-  {n:5,role:'S',x:20,y:56,cut:{fake:null,to:[29,50],alt:[28,73],when:W('clear',6)}},
-  {n:6,role:'S',x:20,y:59,cut:{fake:null,to:[30,50],alt:[28,74],when:W('clear',7)}},
-  {n:7,role:'S',x:20,y:62,cut:{fake:null,to:[30,51],alt:[28,76],when:{k:'start'}}}]},
+  {n:2,role:'D',x:22,y:35},
+  {n:3,role:'S',x:20,y:50},
+  {n:4,role:'S',x:20,y:53},
+  {n:5,role:'S',x:20,y:56},
+  {n:6,role:'S',x:20,y:59},
+  {n:7,role:'S',x:20,y:62}]},
  {id:'ho',name:'Horizontal stack',force:'flick',stance:'mixed',cushion:2.2,react:260,o:[
   {n:1,role:'T',x:20,y:40},
   {n:2,role:'D',x:29,y:35,cut:{fake:[30.2,35],to:[24,34.5],alt:null,when:W('stall',6)}},

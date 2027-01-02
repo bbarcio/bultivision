@@ -46,6 +46,33 @@ export const TUNE={
   foreOut:.12,              // forehand: the disc's centre is this far out of the top of the controller (m)
   lever:.1,                 // the disc's centre is this far past your hand, so a wrist snap counts (m)
   spin:50,                  // how fast it spins at 31 mph (radians a second); harder throws spin faster
+  /* sharing space, in every offense */
+  worthIt:8,                // a cut has to score at least this to be worth making: higher means fewer, better cuts
+  giveIt:.6,                // they give a cut this long before giving up on it (s)
+  beatBy:2.5,               // and give up when a defender is this much closer to the space (yd)
+  /* flow: one open cut right after a catch */
+  flowFor:.5,               // if nobody is open within this long of the catch, the formation starts (s)
+  flowRun:18,               // the longest flow cut (yd)
+  flowWide:25,              // the longest one that goes across to the other half in a horizontal stack (yd)
+  flowRoom:2.5,             // it never passes closer than this to a teammate (yd)
+  flowClear:5,              // crossing the field, the teammate who trades places is at least this far from the space by the time the cutter gets there (yd)
+  flowCross:5,              // horizontal: how much they like to cut all the way across
+  flowStride:.5,            // how much they'd rather keep running the way they already are
+  /* vertical stack */
+  backWaits:.6,             // the back of the stack has the first turn, and each place farther up waits this much longer (s)
+  nextGoes:3,               // the next one goes when the last one has this far left to run (yd)
+  /* the swing: a dump past the stack to the break side */
+  swingRun:16,              // the farthest the dump runs for it (yd)
+  swingLike:3,              // they take the swing unless the safe dump is better by more than this
+  swungBy:5,                // the disc has to move this far sideways to count as a swing (yd)
+  swingSide:3,              // how much the first cut after it likes the break side
+  goalNear:15,              // this close to the goal line, they cut into the end zone (yd)
+  farEnough:12,             // or, right after a catch, this far ahead of the disc (yd)
+  inPlace:5,                // they start once they're this close to their place in the stack (yd)
+  openSide:1,               // how much better the side the force leaves open is
+  otherSide:1.5,            // and how much better than just good enough the other side has to be, when the open side is crowded
+  deepLess:3,               // how much better a deep cut has to be than an under
+  dumpAt:5,                 // the dump goes on their own at this stall count
   hexGap:12,                // hex: how far apart neighbours stand (yd)
   hexTurn:150,              // how much the shape minds facing away from the middle of the field: higher turns it more, lower means less running
   hexBeat:.5,               // someone new may go this often (s)
@@ -79,6 +106,7 @@ export const TUNE={
   pumpBite:.5,              // a defender who can see you goes for it for this long (s): higher makes fakes work better
   lookWide:.4,              // look within this much of a dump and it counts (radians; .4 is about 23 degrees)
   lookFor:.25,              // for at least this long (s)
+  lookFront:.2, stareFor:1.5, // the front of the vertical stack: look this close to them (radians). If you were already facing that way, it takes this long (s)
   lookReact:.2,             // and they start their cut this much later (s)
   diveD:.7,                 // how often a defender running at the disc lays out to block it, when layouts are on
   layouts:.3,               // how often a throw gets a gratuitous layout, when they're on

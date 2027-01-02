@@ -8,7 +8,7 @@
       Whoever's area you end up in swaps with you.
    6. Otherwise hold the shape, so the others have room. */
 import {clamp, hyp} from './math.js';
-import {bestSpace, busy, cut, ringOf, room} from './offense.js';
+import {bestSpace, busy, cut, ringOf, room, whoGoes} from './offense.js';
 import {FIELD, TUNE} from './settings.js';
 
 /* Which way the shape would like to face from there, in degrees right of upfield: in from the sideline, turning upfield as the disc nears the middle. */
@@ -34,8 +34,8 @@ const tight=(rep,i)=>hyp(rep.d[i].x-rep.o[i].x,rep.d[i].y-rep.o[i].y)<2.6;
 /* is someone holding the middle, or cutting to it? */
 const filling=(rep,q)=>busy(q)&&hyp(q.gx-rep.hat[0],q.gy-rep.hat[1])<4;
 const holding=(rep,q)=>!busy(q)&&q.hx===rep.hat[0]&&q.hy===rep.hat[1]&&hyp(q.x-q.hx,q.y-q.hy)<TUNE.hexGap*.5;
-function fillMiddle(rep){if(rep.o.some((q,i)=>i!==rep.T&&(filling(rep,q)||holding(rep,q))))return;const[x,y]=rep.hat;let who=-1,best=-1e9;
-  rep.o.forEach((q,i)=>{if(i===rep.T||busy(q))return;const run=hyp(q.x-x,q.y-y),s=room(rep,i,x,y)-run*.5-(q.went!=null&&rep.t-q.went<2?3:0);if(s>best){best=s;who=i}});
+function fillMiddle(rep){if(rep.o.some((q,i)=>i!==rep.T&&(filling(rep,q)||holding(rep,q))))return;const[x,y]=rep.hat;let who=rep.o.findIndex((q,i)=>i!==rep.T&&busy(q)&&hyp(q.gx-x,q.gy-y)<TUNE.space),best=-1e9; // someone's already on the way to just beside it: they take it
+  if(who<0)rep.o.forEach((q,i)=>{if(i===rep.T||busy(q))return;const run=hyp(q.x-x,q.y-y),s=room(rep,i,x,y)-run*.5-(q.went!=null&&rep.t-q.went<2?3:0);if(s>best){best=s;who=i}});
   if(who>=0){cut(rep,who,{x,y},false);hexRefill(rep)}}
 /* each moment: does anyone go? */
 export function hexMoves(rep){if(rep.disc||rep.t<.1)return;const give=rep.play.give;
@@ -43,8 +43,8 @@ export function hexMoves(rep){if(rep.disc||rep.t<.1)return;const give=rep.play.g
   fillMiddle(rep);
   const home=rep.o.filter((q,i)=>i!==rep.T&&!busy(q)&&hyp(q.x-q.hx,q.y-q.hy)<3).length;
   if(rep.t<(rep.beat??.3)||home<TUNE.hexWhole||rep.o.filter(busy).length>=TUNE.hexCuts)return;rep.beat=rep.t+TUNE.hexBeat;
-  let who=-1,to=null;rep.o.forEach((q,i)=>{if(i===rep.T||q.st!=='hold'||hyp(q.x-q.hx,q.y-q.hy)>3)return;const s=hexSpace(rep,i);if(!s)return;if(q.went!=null&&rep.t-q.went<4)s.score-=4;if(!to||s.score>to.score){to=s;who=i}}); // whoever went lately lets someone else go
-  if(to){cut(rep,who,to,tight(rep,who));hexRefill(rep)}}
+  const wants=[];rep.o.forEach((q,i)=>{if(i===rep.T||q.st!=='hold'||hyp(q.x-q.hx,q.y-q.hy)>3)return;const s=hexSpace(rep,i);if(s)wants.push({i,...s})});
+  const w=whoGoes(rep,wants);if(w){cut(rep,w.i,w,tight(rep,w.i));hexRefill(rep)}}
 /* the thrower looked at them */
 export function hexLook(rep,i){const q=rep.o[i];if(rep.disc||i===rep.T||busy(q)||q.st==='clear'&&rep.t-q.t0<1||!tight(rep,i))return false;const to=hexSpace(rep,i,0,true);if(!to)return false;rep.say('look',i);cut(rep,i,to,false);hexRefill(rep);return true}
 /* Everyone shares out the spots. Whoever is cutting takes the one nearest to where they're going, and the rest take what's left with the least running.

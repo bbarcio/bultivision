@@ -31,7 +31,9 @@ export function carryOn(tpl,play,rep){
   for(const[q,k]of to){const s=spot(q),r=o[k];r.role=q.role==='T'?'C':q.role;r.x=s.x;r.y=s.y;
     if(q.cut){const w={...q.cut.when},src=w.n!=null&&[...to].find(([p])=>p.n===w.n);if(w.n!=null)if(src)w.n=play.o[src[1]].n;else{w.k='start';delete w.n}
       const mate=q.cut.pair&&[...to].find(([p])=>p.n===q.cut.pair);r.cut={...(mate?{pair:play.o[mate[1]].n}:{}),to:s.f(q.cut.to),alt:s.f(q.cut.alt),fake:s.f(q.cut.fake),when:w}}}
-  return{play:{...play,o,base:tpl},init:startFrom(rep)};
+  /* the disc was just swung sideways to the break side: the cutters attack that side before the defense can shift */
+  const T=rep.o[rep.T],swing=play.stack&&rep.open&&(T.x-X)*rep.open>=TUNE.swungBy&&Math.abs(Y-T.y)<8?-rep.open:0;
+  return{play:{...play,o,base:tpl},init:{...startFrom(rep),swing}};
 }
 /* where everyone is right now, and how fast they're going */
 export const startFrom=rep=>({o:rep.o.map(q=>({x:q.x,y:q.y,vx:q.vx,vy:q.vy})),d:rep.d.map(({sold,pump,mi,mp,...q})=>q)}); // the clock starts again, so whatever fooled a defender before is over
