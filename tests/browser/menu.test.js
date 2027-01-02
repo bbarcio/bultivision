@@ -11,6 +11,8 @@ test('pointing and pressing on the headset menu',async t=>{
   await press(0);s=await state();assert.ok(s.practice&&!s.menu&&!s.thrown,'it opens practice without a stray throw');
   await press(5);s=await state();assert.ok(s.menu&&!s.practice,'the upper button goes back');
   await aim(845,530);await press(0);assert.ok((await state()).menu);assert.equal(await page.evaluate(()=>FV.F.tpl.force),'straight','picks straight up and stays on the menu');
+  const offense=()=>page.evaluate(()=>[FV.F.tpl.id,FV.F.play.id,JSON.parse(localStorage.getItem('field-vision-1')).lib[JSON.parse(localStorage.getItem('field-vision-1')).cur].id]);
+  for(const[x,id]of[[585,'ho'],[855,'hex'],[315,'vert']]){await aim(x,445);await press(0);assert.ok((await state()).menu,'picking an offense stays on the menu');assert.deepEqual(await offense(),[id,id,id])}
   const pull=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('field-vision-1')).pull);await aim(830,630);await press(0);assert.ok((await state()).menu);assert.equal(await pull(),true,'the pull turns on, and the menu stays');await press(0);assert.equal(await pull(),false,'and off');
   await aim(210,630);assert.equal((await state()).pick,'game','Play lights up');
   await press(0);s=await state();assert.ok(!s.menu&&!s.practice&&!s.thrown,'it starts a game without a stray throw');
