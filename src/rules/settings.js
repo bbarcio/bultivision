@@ -115,6 +115,8 @@ export const TUNE={
   fakeSwing:1.8,            // your hand, or the disc in it, has to move at least this fast (m/s)
   fakePath:.1,              // and this far (m), then stop without letting go
   fakeWide:.45,             // it's for a cutter within about this much of where you fake and face (radians)
+  fakeDump:.75,             // the same for a handler, who's beside or behind you: you only turn partway
+  fakeAgain:3,              // a handler who set off within this long (s) can still be faked into another cut
   pumpBite:.5,              // a defender who can see you goes for it for this long (s): higher makes fakes work better
   lookWide:.4,              // look within this much of a dump and it counts (radians; .4 is about 23 degrees)
   lookFor:.25,              // for at least this long (s)

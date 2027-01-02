@@ -14,3 +14,10 @@ test('the headset feels a fake, and only a fake',async t=>{const{page,until}=awa
         if(e>=go)b.fill(0);if(e>dur+250){__x.script=null;const n=F.sc.looks.filter(l=>l.pump!=null).length-before,flew=!!F.run;b.fill(0);__x.head=[0,1.7,0];__x.look=0;done({n,flew})}}})});
   for(const[name,move,want]of MOVES){await page.evaluate(()=>{__x.script=null;__x.btn.right.fill(0);FV.F.intro=false;FV.newRep()});await until(()=>FV.F.mode==='live'&&FV.F.t>1);
     const got=await page.evaluate(m=>__fake(m),move);assert.equal(got.n,want,`${name}: ${got.n} fakes`);assert.equal(got.flew,!!move.go,name+': thrown?')}});
+test('a fake at your dump counts even when you only turn partway to them',async t=>{const{page,until}=await open(t,{vr:true,seed:21});
+  await page.evaluate(()=>{window.__f=(head,aim)=>new Promise(done=>{const F=FV.F,T=F.play.o.findIndex(q=>q.role==='T'),d=F.play.o.findIndex(q=>q.role==='D'),b=__x.btn.right,bear=()=>{const a=F.sc.rep.frames,f=a[Math.min(a.length-1,Math.round(F.t*60))];return Math.atan2(f[d*4]-f[T*4],f[d*4+1]-f[T*4+1])};
+    let t0=null,p=[.35,1.1,-.1],last=__x.t,u=null,n0;__x.B=[[0,-1,0],[0,0,1],[-1,0,0]];
+    __x.script=t=>{const a=bear(),k=Math.sign(a)||1,dt=(t-last)/1000;last=t;if(t0==null){__x.look=-a;if(F.sc.looks.some(l=>l.i===d))t0=t+650;return} // look at them, and they go
+      if(t<t0)__x.look=-(a-k*head);if(t>t0-300&&t<t0-250)b[0]=1;const e=t-t0;if(e>0&&!u){const g=a-k*aim;u=[Math.sin(g),0,-Math.cos(g)];n0=F.sc.looks.length}
+      const s=e>0&&e<200?Math.sin(Math.PI*e/200):0;if(u)p=p.map((v,i)=>v+u[i]*3*s*dt);__x.pos=p.slice();if(e>450){__x.script=null;b.fill(0);const l=F.sc.looks.slice(n0).find(l=>l.pump!=null);done(!!l&&l.i===d)}}})});
+  for(const[head,aim]of[[0,0],[.45,.35],[.78,.35]]){await page.evaluate(()=>{__x.script=null;__x.look=0;__x.btn.right.fill(0);FV.F.intro=false;FV.newRep()});await until(()=>FV.F.mode==='live'&&FV.F.t>.6);assert.ok(await page.evaluate(([h,a])=>__f(h,a),[head,aim]),`face off by ${head}, arm off by ${aim}`)}});

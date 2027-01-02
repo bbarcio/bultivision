@@ -17,3 +17,8 @@ test('a defender who can see you bites, one with their back to you does not',()=
   for(const[hips,falls]of[[to,true],[to+Math.PI,false]]){const c=r.clone();c.d[i].hips=hips;c.d[i].pump=null;c.looks=[{at:c.i+1,i,pump:dir}];c.step();assert.equal(!!c.d[i].pump,falls)}
   assert.ok(bit>20)});
 test('a fake after the disc is gone does nothing',()=>{const r=new E.Rep(PRESETS[0],5);while(r.t<1.5)r.step();r.throwIt({i:1});const a=r.clone().finish(),c=r.clone();c.looks=[{at:c.i+1,i:2,pump:0}];c.finish();assert.deepEqual(c.result,a.result)});
+test('fake at a dump, while they run or just after, and they go another way: still a dump, and a real turn',()=>{let n=0,open=0,just=0;
+  for(const P0 of PRESETS.slice(0,2))for(const force of['flick','backhand'])for(const wait of[.4,1,1.7])for(const s of[13,26,39]){const r=new E.Rep({...P0,force},s);while(r.t<1)r.step();const i=r.o.findIndex(q=>q.role==='D');if(!E.lookAt(r,i))continue;const t=r.t;while(r.t<t+wait)r.step();
+    const q=r.o[i],T=r.o[r.T],was=[q.gx,q.gy],ran=E.busy(q);if(!ran)just++;n++;assert.ok(E.pumpFake(r,i,Math.atan2(q.x-T.x,q.y-T.y)));assert.ok(E.busy(q),'goes again');assert.ok(Math.hypot(q.gx-was[0],q.gy-was[1])>3,`${P0.id} ${force} ${wait}s: a new spot`);assert.ok(q.gy<=T.y+3.01,'level or behind');
+    let ok=false;for(let k=0;k<110&&!ok;k++){if(!r.step())break;if(k%10===9){const w=r.clone();w.throwIt({i});w.finish();ok=w.result.kind==='catch'&&w.result.i===i&&w.result.gap>=TUNE.clean}}open+=ok}
+  assert.ok(n>30&&just>5,`${n} fakes, ${just} just after`);assert.ok(open/n>.7,`open ${open} of ${n}`)});

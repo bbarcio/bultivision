@@ -1,5 +1,5 @@
 /* Look at your dump and they cut to open space. The front of a vertical stack is another handler, so they do the same. */
-import {hyp} from './math.js';
+import {angle, hyp} from './math.js';
 import {TUNE} from './settings.js';
 import {bestSpace, busy, cut, ringOf} from './offense.js';
 
@@ -32,6 +32,19 @@ function frontSpace(rep, i) {
 }
 /* who's at the front of the stack right now: the first one who isn't off on a cut */
 export const front = rep => rep.slots.find(i => !busy(rep.o[i]));
+/* a handler: a dump, or the front of the stack once you've asked them to go */
+export const handler = (rep, i) => rep.o[i].role === 'D' || i === rep.asked;
+/* cutting, or only just done: you can still fake at them and get another cut */
+export const onTheMove = (rep, i) => busy(rep.o[i]) || rep.t - rep.o[i].went < TUNE.fakeAgain;
+/* You faked at a dump: "not there". Another spot around the thrower, a real change from where they were going. */
+export function otherDump(rep, i, was) {
+  const T = rep.o[rep.T], q = rep.o[i], spots = []; if (Math.abs(q.x - T.x) >= TUNE.handlerFar) spots.push(...ringOf(q, 16, [5, 7])); // the far one stays over there
+  else for (let a = 75; a <= 285; a += 15) for (const r of [5, 6.5, 8, 10]) spots.push([T.x + Math.sin(a / 57.3) * r, T.y + Math.cos(a / 57.3) * r]);
+  return bestSpace(rep, i, spots, {plus: (x, y) => {
+    const run = hyp(x - q.x, y - q.y), turn = Math.abs(angle(Math.atan2(x - q.x, y - q.y), was)); if (run < 3 || run > 15 || y > T.y + 3 || hyp(x - q.gx, y - q.gy) < 4) return null;
+    return busy(q) ? (turn < 1.5 ? -6 : 0) : 0;
+  }});
+}
 /* They go if they're free to: waiting, or already on the way back from their last cut. */
 export function lookAt(rep, i) {
   const q = rep.o[i], first = i === front(rep); if (q.role !== 'D' && !first || rep.disc || !(q.st === 'hold' || q.st === 'clear' && rep.t - q.t0 > 1)) return false;

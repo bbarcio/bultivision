@@ -1,7 +1,7 @@
 /* Notices when you look at a dump, or the front of a vertical stack, and tells them to cut. In hex, it's anyone you look at. Also passes on your pump fakes. */
 import {app} from '../app.js';
 import {angle, hyp} from '../rules/math.js';
-import {front} from '../rules/dump.js';
+import {front, handler, onTheMove} from '../rules/dump.js';
 import {look, SNAP} from '../rules/scout.js';
 import {TUNE} from '../rules/settings.js';
 import {F, frameNow, thrower} from './state.js';
@@ -24,9 +24,10 @@ export function lookForDump(dt) {
   if (held < need) return;
   held = look(F.sc, who, Math.round((F.t + TUNE.lookReact) / TUNE.dt)) ? 0 : held - .5; // busy: try again in half a second
 }
-/* You faked a throw in direction dir (0 = upfield, to the right is more). It's for the cutter you're both facing and faking at. With no cutter there, defenders can still fall for it. */
+/* You faked a throw in direction dir (0 = upfield, to the right is more). It's for the cutter you're both facing and faking at. A handler is beside or behind you, so you needn't be as square to them. With no cutter there, defenders can still fall for it. */
 export function pumpAt(dir) {
-  const facing = app.xr ? F.facing : -F.yaw, from = app.xr && F.body || [0, 0], f = frameNow(), T = thrower(); let who = -1, off = TUNE.fakeWide;
-  F.play.o.forEach((q, i) => { if (q === T) return; const x = f[i * 4] - T.x - from[0], y = f[i * 4 + 1] - T.y - from[1], to = Math.atan2(x, y), a = (Math.abs(angle(to, facing)) + Math.abs(angle(to, dir))) / 2 + (hyp(f[i * 4 + 2], f[i * 4 + 3]) > 2.5 ? 0 : .2); if (a < off) { off = a; who = i } }); // someone running is more likely who you mean
+  const facing = app.xr ? F.facing : -F.yaw, from = app.xr && F.body || [0, 0], f = frameNow(), T = thrower(); let who = -1, off = 1;
+  const r = F.sc.snaps[Math.min(F.sc.snaps.length - 1, Math.floor(F.t / TUNE.dt / SNAP))];
+  F.play.o.forEach((q, i) => { if (q === T) return; const x = f[i * 4] - T.x - from[0], y = f[i * 4 + 1] - T.y - from[1], to = Math.atan2(x, y), a = (Math.abs(angle(to, facing)) + Math.abs(angle(to, dir))) / 2 + (hyp(f[i * 4 + 2], f[i * 4 + 3]) > 2.5 ? 0 : .2), wide = handler(r, i) && onTheMove(r, i) ? TUNE.fakeDump : TUNE.fakeWide; if (a / wide < off) { off = a / wide; who = i } }); // someone running is more likely who you mean
   return look(F.sc, who, Math.round((F.t + TUNE.lookReact) / TUNE.dt), {pump: dir});
 }

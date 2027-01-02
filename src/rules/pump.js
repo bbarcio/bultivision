@@ -1,6 +1,7 @@
 /* Pump fakes: you swing at a cutter and hold on to the disc.
    The cutter takes it as "not that one" and breaks another way: back the way they came, like a 7, or across if they were coming straight at you.
    Every defender who can see you goes for the throw they think is coming. One running with their back to you never saw it. */
+import {handler, onTheMove, otherDump} from './dump.js';
 import {hexRefill} from './hex.js';
 import {angle, clamp, hyp} from './math.js';
 import {bestSpace, busy, cut, handles, ringOf} from './offense.js';
@@ -9,7 +10,7 @@ import {TUNE} from './settings.js';
 /* dir = which way you faked, 0 = upfield and to the right is more. Gives back whether anyone fell for it or changed their cut. */
 export function pumpFake(rep, i, dir) {
   if (rep.disc) return false;
-  const bit = bite(rep, i, dir), q = rep.o[i], to = i >= 0 && busy(q) && otherWay(rep, i);
+  const bit = bite(rep, i, dir), q = rep.o[i], to = i >= 0 && (busy(q) || handler(rep, i) && onTheMove(rep, i)) && otherWay(rep, i);
   if (to) {
     cut(rep, i, to); rep.say('turn', i);
     if (rep.play.hex) hexRefill(rep);
@@ -20,6 +21,7 @@ export function pumpFake(rep, i, dir) {
 function otherWay(rep, i) {
   const q = rep.o[i], T = rep.o[rep.T], D = rep.d[i], goal = Math.atan2(q.gx - q.x, q.gy - q.y), now = Math.atan2(q.vx, q.vy);
   const was = hyp(q.vx, q.vy) > 1 && Math.abs(angle(now, goal)) < 1 ? now : goal; // in the middle of their own fake step, it's where they're really going that counts
+  if (q.role === 'D') return otherDump(rep, i, was);
   const atYou = Math.abs(angle(was, Math.atan2(T.x - q.x, T.y - q.y))) < .5;
   return bestSpace(rep, i, ringOf(q, 24, [8, 12]), {deep: atYou, close: true, plus: (x, y) => {
     if (!handles(rep, i) && hyp(x - T.x, y - T.y) < TUNE.cutterClose) return null; // they still end up out of the handlers' space, but turning away from close in is fine
